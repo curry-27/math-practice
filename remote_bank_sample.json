@@ -1,0 +1,69 @@
+{
+  "version": "2026.12.24-online-patch1",
+  "updatedAt": "2026-12-24",
+  "description": "同济高数上联网扩充题库示例（可直接部署到 GitHub/Gitee Raw 或本地服务器供一键实时拉取）",
+  "questions": [
+    {
+      "id": "online-ode-101",
+      "category": "ode",
+      "subType": "二阶常系数非齐次（联网新题）",
+      "difficulty": "提高",
+      "prompt": "求微分方程 $y'' - y = 2e^x$ 的特解形式 $y^*$：",
+      "options": [
+        "$y^* = A x e^x$",
+        "$y^* = A e^x$",
+        "$y^* = A x^2 e^x$",
+        "$y^* = (Ax+B)e^x$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "y^* = A x e^x",
+      "hint": "特征方程 $r^2-1=0$ 的根为 $\\pm 1$，$\\lambda=1$ 是单根，故 $k=1$。",
+      "steps": [
+        "特征根为 $r_1=1, r_2=-1$。",
+        "右端 $2e^x$ 中 $\\lambda=1$ 恰为特征单根（$k=1$），且多项式为 $0$ 次，故设 $y^* = Axe^x$。"
+      ],
+      "pitfall": "一定要先求特征根确定重数 $k$。"
+    },
+    {
+      "id": "online-lim-102",
+      "category": "limit",
+      "subType": "泰勒展开综合（联网新题）",
+      "difficulty": "提高",
+      "prompt": "计算极限：$$\\lim_{x \\to 0} \\frac{x - \\sin x}{x^3}$$",
+      "options": [
+        "$\\frac{1}{6}$",
+        "$\\frac{1}{3}$",
+        "$\\frac{1}{2}$",
+        "$0$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "\\frac{1}{6}",
+      "hint": "展开 $\\sin x = x - \\frac{x^3}{6} + o(x^3)$。",
+      "steps": [
+        "代入展开式：$x - \\sin x = \\frac{1}{6}x^3 + o(x^3)$。",
+        "除以 $x^3$ 取极限得 $\\frac{1}{6}$。"
+      ],
+      "pitfall": "熟记常用等价无穷小 $x - \\sin x \\sim \\frac{1}{6}x^3$。"
+    },
+    {
+      "id": "online-def-103",
+      "category": "definite",
+      "subType": "点火公式（联网新题）",
+      "difficulty": "基础",
+      "prompt": "计算定积分：$$\\int_{0}^{\\frac{\\pi}{2}} \\sin^4 x \\, dx$$",
+      "options": [
+        "$\\frac{3\\pi}{16}$",
+        "$\\frac{3\\pi}{8}$",
+        "$\\frac{\\pi}{4}$",
+        "$\\frac{3}{8}$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "\\frac{3\\pi}{16}",
+      "hint": "直接套用华里士（点火）公式，偶数次幂最后乘 $\\frac{\\pi}{2}$。",
+      "steps": [
+        "$I_4 = \\frac{3}{4} \\cdot \\frac{1}{2} \\cdot \\frac{\\pi}{2} = \\frac{3\\pi}{16}$。"
+      ],
+      "pitfall": "偶数次幂最后乘 $\\frac{\\pi}{2}$，奇数次幂乘 $1$。"
+    }
+  ]
+}

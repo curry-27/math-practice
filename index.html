@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="高数刷题" />
+  <link rel="icon" type="image/png" href="app_icon.png" />
+  <link rel="apple-touch-icon" href="app_icon.png" />
+  <title>同济高数上 · 智能刷题学习台</title>
+  <!-- 优先国内直连 KaTeX CDN，失败自动回退 jsDelivr -->
+  <link rel="stylesheet" href="https://cdn.staticfile.net/KaTeX/0.16.9/katex.min.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css'" />
+  <script defer src="https://cdn.staticfile.net/KaTeX/0.16.9/katex.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';document.head.appendChild(s)"></script>
+  <script defer src="https://cdn.staticfile.net/KaTeX/0.16.9/contrib/auto-render.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js';document.head.appendChild(s)"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <!-- 顶部一级主导航（扁平直达，零套娃） -->
+    <header class="navbar">
+      <div class="nav-brand">
+        <div class="logo-icon">∫</div>
+        <div>
+          <div class="brand-title">同济高数上 · 刷题台</div>
+          <div class="brand-sub" id="bankMetaInfo">内置 + 联网题库 · 离线可用</div>
+        </div>
+      </div>
+
+      <nav class="main-tabs" id="mainTabs">
+        <button class="main-tab active" data-view="practice">刷题练习</button>
+        <button class="main-tab" data-view="exam">限时模考</button>
+        <button class="main-tab" data-view="review">
+          错题收藏 <span class="pill-badge" id="wrongBadge">0</span>
+        </button>
+        <button class="main-tab" data-view="formulas">公式速查</button>
+        <button class="main-tab" data-view="sync">联网与题库</button>
+      </nav>
+
+      <div class="nav-utils">
+        <span class="net-status" id="netStatus" title="当前网络状态">检测中</span>
+        <button class="icon-btn" id="btnQuickSync" title="一键联网更新题库">同步题库</button>
+        <button class="icon-btn" id="btnScratchToggle" title="展开/收起草稿板">草稿板</button>
+        <button class="icon-btn" id="btnThemeToggle" title="切换浅色/深色护眼模式">深色</button>
+      </div>
+    </header>
+
+    <!-- ==================== 视图 1：刷题练习 ==================== -->
+    <section class="view-panel active" id="view-practice">
+      <!-- 顶部统计简报条 -->
+      <div class="stats-strip">
+        <div class="mini-stat"><span>已刷题数</span><strong id="statTotal">0</strong></div>
+        <div class="mini-stat"><span>总正确率</span><strong id="statRate">--</strong></div>
+        <div class="mini-stat"><span>当前连胜</span><strong id="statStreak">0</strong></div>
+        <div class="mini-stat"><span>当前题库</span><strong id="statBankSize">0 题</strong></div>
+      </div>
+
+      <!-- 扁平筛选栏（全部直接点选，不套娃） -->
+      <div class="control-bar">
+        <div class="unit-pills" id="unitPills">
+          <button class="unit-pill active" data-cat="all">全部混刷</button>
+          <button class="unit-pill" data-cat="limit">第1章 极限</button>
+          <button class="unit-pill" data-cat="derivative">第2-3章 导数与中值</button>
+          <button class="unit-pill" data-cat="indefinite">第4章 不定积分</button>
+          <button class="unit-pill" data-cat="definite">第5-6章 定积分</button>
+          <button class="unit-pill" data-cat="ode">第7章 微分方程</button>
+          <button class="unit-pill pill-special" data-cat="proof">证明大题</button>
+          <button class="unit-pill pill-special" data-cat="application">应用大题</button>
+        </div>
+
+        <div class="quick-switches">
+          <div class="seg-group" id="diffGroup">
+            <button class="seg-btn active" data-diff="all">全部难度</button>
+            <button class="seg-btn" data-diff="基础">基础</button>
+            <button class="seg-btn" data-diff="提高">提高</button>
+          </div>
+          <div class="seg-group" id="modeGroup">
+            <button class="seg-btn active" data-mode="choice">选项速刷</button>
+            <button class="seg-btn" data-mode="self">手算自测</button>
+          </div>
+          <label class="switch-label" title="开启后穿插参数随机生成的无限新题">
+            <input type="checkbox" id="chkDynamic" checked />
+            <span>随机新参数</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 主刷题区 + 可选侧边草稿板 -->
+      <div class="practice-layout">
+        <article class="card question-card" id="questionCard">
+          <div class="q-header">
+            <div class="q-badges">
+              <span class="badge badge-primary" id="qCatTag">微分方程</span>
+              <span class="badge badge-soft" id="qSubTag">考点</span>
+              <span class="badge badge-outline" id="qDiffTag">基础</span>
+              <span class="badge badge-amber hidden" id="qLongTag">主观大题</span>
+              <span class="badge badge-cyan hidden" id="qDynTag">动态随机题</span>
+              <span class="badge badge-purple hidden" id="qOnlineTag">联网新题</span>
+            </div>
+            <div class="q-actions">
+              <button class="action-chip" id="btnFav">☆ 收藏</button>
+              <button class="action-chip" id="btnHint">提示 (H)</button>
+              <button class="action-chip chip-ai" id="btnAiNew">AI 实时出新题</button>
+            </div>
+          </div>
+
+          <!-- 题干 -->
+          <div class="q-prompt" id="qPrompt">正在准备题目...</div>
+
+          <!-- 提示 -->
+          <div class="callout callout-warn hidden" id="hintBox">
+            <strong>思路提示：</strong><span id="hintContent"></span>
+          </div>
+
+          <!-- 选项速刷区 -->
+          <div class="options-grid" id="optionsArea"></div>
+
+          <!-- 手算自测 / 主观大题作答区 -->
+          <div class="self-box hidden" id="selfArea">
+            <textarea id="selfInput" class="text-input self-textarea" rows="3" placeholder="可在此列出证明思路/方程/关键步骤（或在草稿纸、右侧草稿板演算），完成后点击核对完整解答与采分点"></textarea>
+            <button class="btn btn-primary" id="btnRevealAnswer">核对标准解答与采分点</button>
+          </div>
+
+          <!-- 答案与分步解析 -->
+          <div class="solution-panel hidden" id="solutionBox">
+            <div class="result-banner" id="resultBanner"></div>
+            <div class="std-answer">
+              <span class="sec-label">标准答案</span>
+              <div class="answer-math" id="answerMath"></div>
+            </div>
+            <div class="steps-section">
+              <div class="sec-label">同济教材风格 · 分步解析</div>
+              <ol class="steps-list" id="stepsList"></ol>
+            </div>
+            <div class="callout callout-info">
+              <strong>易错提醒：</strong><span id="pitfallText"></span>
+            </div>
+
+            <!-- 手算模式自评 -->
+            <div class="self-judge hidden" id="selfJudge">
+              <span>这道题掌握了吗？</span>
+              <button class="btn btn-success" id="btnMarkRight">算对了（已掌握）</button>
+              <button class="btn btn-danger" id="btnMarkWrong">算错了（加入错题本）</button>
+            </div>
+
+            <!-- 个人笔记 -->
+            <div class="note-row">
+              <input type="text" id="noteInput" class="text-input" placeholder="记一句自己的复盘笔记（自动保存）..." />
+              <button class="btn btn-ghost" id="btnSaveNote">存笔记</button>
+            </div>
+
+            <!-- 联网 AI 单题追问 -->
+            <div class="ai-ask-row">
+              <input type="text" id="aiAskInput" class="text-input" placeholder="对某一步不懂？直接输入问题问联网 AI..." />
+              <button class="btn btn-primary-soft" id="btnAiAsk">问 AI</button>
+            </div>
+            <div class="ai-reply-box hidden" id="aiReplyBox"></div>
+          </div>
+
+          <!-- 底部操作栏 -->
+          <div class="q-footer">
+            <span class="shortcut-tip">快捷键：<kbd>1</kbd>-<kbd>4</kbd> 选答案 · <kbd>H</kbd> 提示 · <kbd>Enter</kbd> 下一题</span>
+            <div class="footer-btns">
+              <button class="btn btn-ghost" id="btnSkip">换一题</button>
+              <button class="btn btn-primary" id="btnNext">下一题 →</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- 侧边手写草稿板 -->
+        <aside class="card scratch-panel hidden" id="scratchCard">
+          <div class="scratch-top">
+            <strong>手写草稿板</strong>
+            <div class="scratch-tools">
+              <button class="tool-btn active" data-tool="pen">画笔</button>
+              <button class="tool-btn" data-tool="eraser">橡皮</button>
+              <button class="tool-btn" id="btnClearCanvas">清空</button>
+            </div>
+          </div>
+          <canvas id="scratchCanvas" width="380" height="460"></canvas>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 2：限时模考 ==================== -->
+    <section class="view-panel" id="view-exam">
+      <div class="card exam-card" id="examSetupCard">
+        <h2 class="section-title">同济高数上 · 限时自测模考</h2>
+        <p class="section-desc">从当前题库（含联网更新题与动态随机题）中抽题组卷，交卷立刻评分并按章节统计薄弱点，错题自动进入错题本。</p>
+        <div class="exam-options-row">
+          <label>抽题范围：
+            <select id="examCategory" class="select-input">
+              <option value="all">上册综合（全单元）</option>
+              <option value="limit">第1章 函数与极限</option>
+              <option value="derivative">第2-3章 导数与中值</option>
+              <option value="indefinite">第4章 不定积分</option>
+              <option value="definite">第5-6章 定积分</option>
+              <option value="ode">第7章 微分方程</option>
+            </select>
+          </label>
+          <label>题量：
+            <select id="examCount" class="select-input">
+              <option value="5">5 题（快测 · 10分钟）</option>
+              <option value="10" selected>10 题（标准 · 20分钟）</option>
+              <option value="15">15 题（强化 · 30分钟）</option>
+            </select>
+          </label>
+          <button class="btn btn-primary" id="btnStartExam">开始模考</button>
+        </div>
+      </div>
+
+      <!-- 模考进行中 -->
+      <div class="card exam-running hidden" id="examRunningCard">
+        <div class="exam-topbar">
+          <strong id="examProgressText">第 1 / 10 题</strong>
+          <span class="exam-timer" id="examTimer">20:00</span>
+          <button class="btn btn-danger" id="btnSubmitExam">提前交卷</button>
+        </div>
+        <div class="q-prompt" id="examPrompt"></div>
+        <div class="options-grid" id="examOptions"></div>
+        <div class="exam-nav-row">
+          <button class="btn btn-ghost" id="btnExamPrev">上一题</button>
+          <div class="exam-dots" id="examDots"></div>
+          <button class="btn btn-primary" id="btnExamNext">下一题</button>
+        </div>
+      </div>
+
+      <!-- 模考成绩单 -->
+      <div class="card exam-result hidden" id="examResultCard">
+        <div class="score-hero">
+          <div class="score-circle" id="examScoreNum">0</div>
+          <div>
+            <h3 id="examScoreTitle">模考完成</h3>
+            <p id="examScoreSub" class="section-desc"></p>
+          </div>
+          <button class="btn btn-primary" id="btnRestartExam">再来一套</button>
+        </div>
+        <div id="examBreakdown" class="breakdown-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 3：错题与收藏 ==================== -->
+    <section class="view-panel" id="view-review">
+      <div class="review-toolbar">
+        <div class="seg-group" id="reviewTabGroup">
+          <button class="seg-btn active" data-list="wrong">错题本 (<span id="revWrongNum">0</span>)</button>
+          <button class="seg-btn" data-list="fav">收藏夹 (<span id="revFavNum">0</span>)</button>
+        </div>
+        <div class="review-actions">
+          <button class="btn btn-primary-soft" id="btnExportMd">导出 Markdown 复习讲义</button>
+          <button class="btn btn-ghost" id="btnClearList">清空当前列表</button>
+        </div>
+      </div>
+      <div id="reviewList" class="review-grid"></div>
+    </section>
+
+    <!-- ==================== 视图 4：公式速查 ==================== -->
+    <section class="view-panel" id="view-formulas">
+      <div class="formula-grid" id="formulaGrid"></div>
+    </section>
+
+    <!-- ==================== 视图 5：联网更新与设置（扁平三卡片，零套娃） ==================== -->
+    <section class="view-panel" id="view-sync">
+      <div class="sync-grid">
+        <!-- 卡片 1：在线题库实时更新 -->
+        <div class="card sync-card">
+          <h3>1. 联网实时更新题库</h3>
+          <p class="section-desc">
+            联网时点击下方按钮，可实时从在线题库源拉取最新题目并自动去重合并到本地（断网后已拉取的题目依然永久可用）。
+          </p>
+          <div class="info-kv">
+            <div><span>当前版本：</span><strong id="syncVersion">--</strong></div>
+            <div><span>本地题库总数：</span><strong id="syncTotal">--</strong></div>
+            <div><span>上次更新：</span><strong id="syncLastTime">尚未同步</strong></div>
+          </div>
+          <div class="field">
+            <label for="remoteBankUrl">在线题库 JSON 地址（支持 GitHub/Gitee Raw 或局域网地址）</label>
+            <input type="text" id="remoteBankUrl" class="text-input" placeholder="./remote_bank_sample.json" />
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnPullBank">立即联网更新题库</button>
+            <button class="btn btn-primary-soft" id="btnAiBatchBank">联网 AI 批量扩充 3 题入库</button>
+          </div>
+          <div class="sync-log" id="syncLog"></div>
+        </div>
+
+        <!-- 卡片 2：联网 AI 接口设置 -->
+        <div class="card sync-card">
+          <h3>2. 联网 AI 实时出题与答疑</h3>
+          <p class="section-desc">
+            填入任意 OpenAI 兼容接口（如 DeepSeek、通义千问、硅基流动等），即可解锁“AI 实时出新题”、“AI 批量扩充题库”和“单题追问讲解”。密钥仅存本机浏览器。
+          </p>
+          <div class="field">
+            <label for="aiBaseUrl">API Base URL</label>
+            <input type="text" id="aiBaseUrl" class="text-input" placeholder="https://api.deepseek.com/v1" />
+          </div>
+          <div class="field">
+            <label for="aiModel">模型名称</label>
+            <input type="text" id="aiModel" class="text-input" placeholder="deepseek-chat" />
+          </div>
+          <div class="field">
+            <label for="aiApiKey">API Key</label>
+            <input type="password" id="aiApiKey" class="text-input" placeholder="sk-..." />
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnSaveAi">保存 AI 配置</button>
+            <button class="btn btn-ghost" id="btnClearAi">清空配置</button>
+          </div>
+        </div>
+
+        <!-- 卡片 3：学习数据备份与迁移 -->
+        <div class="card sync-card">
+          <h3>3. 学习记录与离线题库管理</h3>
+          <p class="section-desc">
+            刷题记录、错题本、收藏、笔记以及联网同步的新题全部保存在本地，支持一键导出备份或换设备导入。
+          </p>
+          <div class="btn-col">
+            <button class="btn btn-ghost" id="btnExportJson">导出全部学习数据（JSON）</button>
+            <label class="btn btn-ghost file-btn">
+              导入学习数据（JSON）
+              <input type="file" id="inputImportJson" accept=".json" hidden />
+            </label>
+            <button class="btn btn-danger-outline" id="btnResetStats">重置做题统计（保留题库与错题）</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
