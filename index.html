@@ -145,17 +145,19 @@
               <button class="btn btn-success" id="btnMarkRight">算对了（已掌握）</button>
               <button class="btn btn-danger" id="btnMarkWrong">算错了（加入错题本）</button>
             </div>
+          </div>
 
-            <!-- 个人笔记 -->
+          <!-- 常驻工具区：个人笔记 + AI 追问与分析（答题前后随时可见） -->
+          <div class="study-assist-box" id="studyAssistBox">
             <div class="note-row">
-              <input type="text" id="noteInput" class="text-input" placeholder="记一句自己的复盘笔记（自动保存）..." />
+              <input type="text" id="noteInput" class="text-input" placeholder="记一句自己的复盘笔记（点右侧保存）..." />
               <button class="btn btn-ghost" id="btnSaveNote">存笔记</button>
             </div>
 
-            <!-- 联网 AI 单题追问 -->
             <div class="ai-ask-row">
-              <input type="text" id="aiAskInput" class="text-input" placeholder="对某一步不懂？直接输入问题问联网 AI..." />
+              <input type="text" id="aiAskInput" class="text-input" placeholder="哪一步不会？输入疑问问 AI，或直接点「AI 分析本题」..." />
               <button class="btn btn-primary-soft" id="btnAiAsk">问 AI</button>
+              <button class="btn btn-primary" id="btnAiExplain" title="无需打字，一键让 AI 详细剖析本题思路与每一步">AI 分析本题</button>
             </div>
             <div class="ai-reply-box hidden" id="aiReplyBox"></div>
           </div>

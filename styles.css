@@ -444,10 +444,21 @@ body {
 .steps-list { margin: 6px 0 12px; padding-left: 20px; font-size: 14.5px; }
 .steps-list li { margin-bottom: 6px; }
 
+.study-assist-box {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
 .note-row, .ai-ask-row {
   display: flex;
   gap: 8px;
   margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.note-row .text-input, .ai-ask-row .text-input {
+  min-width: 180px;
 }
 
 .self-judge {

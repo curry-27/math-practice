@@ -878,16 +878,24 @@
       alert('笔记已保存！');
     });
 
-    $('btnAiAsk').addEventListener('click', async () => {
-      const ask = $('aiAskInput').value.trim();
-      if (!ask || !state.currentQ) return;
+    async function runAiQuestionAssist(customPrompt) {
+      if (!state.currentQ) return;
+      const ask = customPrompt || $('aiAskInput').value.trim();
+      if (!ask) return;
       $('btnAiAsk').disabled = true;
+      if ($('btnAiExplain')) $('btnAiExplain').disabled = true;
       $('aiReplyBox').classList.remove('hidden');
-      $('aiReplyBox').textContent = 'AI 思考中...';
+      $('aiReplyBox').textContent = 'AI 正在分析题目，请稍候...';
       try {
         const reply = await callAI([
-          { role: 'system', content: '你是同济高数上助教，简洁精准解答疑问，公式用 $...$。' },
-          { role: 'user', content: `题目：${state.currentQ.prompt}\n答案：${state.currentQ.answerLatex}\n追问：${ask}` }
+          {
+            role: 'system',
+            content: '你是同济《高等数学》上册金牌助教。请用清晰、通俗、分步的简体中文讲解学生的疑问，重点讲清“为什么想到这一步”和“易错点”，数学公式用 $...$ 或 $$...$$。'
+          },
+          {
+            role: 'user',
+            content: `题目：${state.currentQ.prompt}\n参考答案：${state.currentQ.answerLatex}\n已有解析：${(state.currentQ.steps || []).join('；')}\n\n学生要求：${ask}`
+          }
         ]);
         $('aiReplyBox').textContent = reply;
         renderMath($('aiReplyBox'));
@@ -895,8 +903,19 @@
         $('aiReplyBox').textContent = '请求失败：' + e.message;
       } finally {
         $('btnAiAsk').disabled = false;
+        if ($('btnAiExplain')) $('btnAiExplain').disabled = false;
       }
+    }
+
+    $('btnAiAsk').addEventListener('click', () => runAiQuestionAssist());
+    $('aiAskInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') runAiQuestionAssist();
     });
+    if ($('btnAiExplain')) {
+      $('btnAiExplain').addEventListener('click', () =>
+        runAiQuestionAssist('这道题我不太会，请详细剖析解题思路、核心公式、每一步的推导原因，以及考试中容易踩的坑。')
+      );
+    }
 
     $('btnSkip').addEventListener('click', () => loadQuestion());
     $('btnNext').addEventListener('click', () => loadQuestion());
