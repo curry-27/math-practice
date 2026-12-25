@@ -304,7 +304,7 @@
           </div>
           <div class="field">
             <label for="aiModel">模型名称</label>
-            <input type="text" id="aiModel" class="text-input" placeholder="gemini-2.5-flash" />
+            <input type="text" id="aiModel" class="text-input" placeholder="gemini-3-flash-preview（支持自动检测）" />
           </div>
           <div class="field">
             <label for="aiApiKey">API Key</label>
@@ -312,8 +312,10 @@
           </div>
           <div class="btn-row">
             <button class="btn btn-primary" id="btnSaveAi">保存 AI 配置</button>
+            <button class="btn btn-primary-soft" id="btnDetectModel" type="button">自动检测可用模型</button>
             <button class="btn btn-ghost" id="btnClearAi">清空配置</button>
           </div>
+          <div class="sync-log" id="aiTestLog"></div>
         </div>
 
         <!-- 卡片 3：学习数据备份与迁移 -->

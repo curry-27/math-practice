@@ -59,7 +59,7 @@
 
     const ai = getAiConfig();
     $('aiBaseUrl').value = ai.baseUrl || 'https://generativelanguage.googleapis.com/v1beta/openai';
-    $('aiModel').value = ai.model || 'gemini-2.5-flash';
+    $('aiModel').value = ai.model || 'gemini-3-flash-preview';
     $('aiApiKey').value = ai.apiKey || '';
     $('remoteBankUrl').value = state.onlineBank.sourceUrl || './remote_bank_sample.json';
   }
@@ -356,18 +356,53 @@
     }
   }
 
-  async function callAI(messages) {
+  // 自动查询当前 Gemini API Key 真实可用的最新 Flash 文本模型
+  async function detectBestGeminiModel(apiKey) {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!resp.ok) throw new Error(`拉取模型列表失败 (${resp.status})`);
+    const data = await resp.json();
+    const list = (data.models || [])
+      .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map(m => (m.name || '').replace(/^models\//, ''))
+      .filter(name =>
+        name.startsWith('gemini-') &&
+        !/image|tts|audio|embedding|aqa|vision|robotics|computer-use|deep-research|2\.5-flash$/i.test(name)
+      );
+    if (list.length === 0) throw new Error('未找到可用的 Gemini 文本模型');
+    // 优先选择最新版本的 flash 模型（按版本倒序），其次 flash-lite，其次任意 gemini 文本模型
+    const flashModels = list.filter(n => /flash/i.test(n) && !/lite/i.test(n)).sort().reverse();
+    const liteModels = list.filter(n => /flash-lite/i.test(n)).sort().reverse();
+    return flashModels[0] || liteModels[0] || list.sort().reverse()[0];
+  }
+
+  async function callAI(messages, retried = false) {
     const cfg = getAiConfig();
     const baseUrl = (cfg.baseUrl || 'https://generativelanguage.googleapis.com/v1beta/openai').trim();
-    const model = (cfg.model || 'gemini-2.5-flash').trim();
+    let model = (cfg.model || 'gemini-3-flash-preview').trim();
     const apiKey = (cfg.apiKey || '').trim();
     if (!apiKey) {
       switchView('sync');
       throw new Error('请先在「联网与题库」页面填入你的 Google Gemini（或兼容接口）API Key');
     }
 
+    const isGoogle = baseUrl.includes('generativelanguage.googleapis.com');
+
+    // 如果用户本地保存的还是已下线的旧模型 gemini-2.5-flash，首次调用自动检测最新可用模型
+    if (isGoogle && !retried && model === 'gemini-2.5-flash') {
+      try {
+        const fresh = await detectBestGeminiModel(apiKey);
+        if (fresh) {
+          model = fresh;
+          localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model, apiKey }));
+          if ($('aiModel')) $('aiModel').value = model;
+        }
+      } catch (_) {}
+    }
+
     // 兼容 Google Gemini 原生地址（不带 /openai 后缀时自动走原生 generateContent）
-    if (baseUrl.includes('generativelanguage.googleapis.com') && !baseUrl.includes('/openai')) {
+    if (isGoogle && !baseUrl.includes('/openai')) {
       const endpoint = `${baseUrl.replace(/\/+$/, '')}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const sysMsg = messages.find(m => m.role === 'system')?.content || '';
       const userText = messages.filter(m => m.role !== 'system').map(m => m.content).join('\n\n');
@@ -381,9 +416,15 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
       });
+      if (resp.status === 404 && !retried) {
+        const fresh = await detectBestGeminiModel(apiKey);
+        localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model: fresh, apiKey }));
+        if ($('aiModel')) $('aiModel').value = fresh;
+        return callAI(messages, true);
+      }
       if (!resp.ok) {
         const t = await resp.text();
-        throw new Error(`Gemini 接口错误 (${resp.status})：${t.slice(0, 120)}`);
+        throw new Error(`Gemini 接口错误 (${resp.status})：${t.slice(0, 140)}`);
       }
       const data = await resp.json();
       return data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
@@ -398,9 +439,15 @@
       },
       body: JSON.stringify({ model, messages, temperature: 0.45 })
     });
+    if (resp.status === 404 && isGoogle && !retried) {
+      const fresh = await detectBestGeminiModel(apiKey);
+      localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model: fresh, apiKey }));
+      if ($('aiModel')) $('aiModel').value = fresh;
+      return callAI(messages, true);
+    }
     if (!resp.ok) {
       const t = await resp.text();
-      throw new Error(`AI 接口错误 (${resp.status})：${t.slice(0, 120)}`);
+      throw new Error(`AI 接口错误 (${resp.status})：${t.slice(0, 140)}`);
     }
     const data = await resp.json();
     return data.choices?.[0]?.message?.content || '';
@@ -896,7 +943,7 @@
         const p = btn.dataset.preset;
         if (p === 'gemini') {
           $('aiBaseUrl').value = 'https://generativelanguage.googleapis.com/v1beta/openai';
-          $('aiModel').value = 'gemini-2.5-flash';
+          $('aiModel').value = 'gemini-3-flash-preview';
         } else if (p === 'qwen') {
           $('aiBaseUrl').value = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
           $('aiModel').value = 'qwen-plus';
@@ -915,8 +962,29 @@
         model: $('aiModel').value.trim(),
         apiKey: $('aiApiKey').value.trim()
       }));
+      if ($('aiTestLog')) $('aiTestLog').textContent = '配置已保存！';
       alert('联网 AI 配置已保存！');
     });
+    const btnDetect = $('btnDetectModel');
+    if (btnDetect) {
+      btnDetect.addEventListener('click', async () => {
+        const apiKey = $('aiApiKey').value.trim();
+        const baseUrl = $('aiBaseUrl').value.trim() || 'https://generativelanguage.googleapis.com/v1beta/openai';
+        if (!apiKey) return alert('请先粘入你的 Gemini API Key');
+        btnDetect.disabled = true;
+        if ($('aiTestLog')) $('aiTestLog').textContent = '正在向 Google 查询当前账号可用模型...';
+        try {
+          const best = await detectBestGeminiModel(apiKey);
+          $('aiModel').value = best;
+          localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model: best, apiKey }));
+          if ($('aiTestLog')) $('aiTestLog').textContent = `检测成功！已自动切换并保存可用模型：${best}`;
+        } catch (err) {
+          if ($('aiTestLog')) $('aiTestLog').textContent = `检测失败：${err.message}`;
+        } finally {
+          btnDetect.disabled = false;
+        }
+      });
+    }
     $('btnClearAi').addEventListener('click', () => {
       localStorage.removeItem(AI_KEY);
       $('aiBaseUrl').value = ''; $('aiModel').value = ''; $('aiApiKey').value = '';
