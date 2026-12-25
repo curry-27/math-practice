@@ -2,10 +2,12 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="高数刷题" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="app_icon.png" />
   <link rel="apple-touch-icon" href="app_icon.png" />
   <title>同济高数上 · 智能刷题学习台</title>
@@ -326,6 +328,31 @@
       </div>
     </section>
   </div>
+
+  <!-- 手机端类原生底部导航栏（仅移动端显示，大拇指单手直达） -->
+  <nav class="mobile-tabbar" id="mobileTabbar" aria-label="底部导航">
+    <button class="m-tab active" data-view="practice">
+      <span class="m-ico">✎</span>
+      <span>刷题</span>
+    </button>
+    <button class="m-tab" data-view="exam">
+      <span class="m-ico">⏱</span>
+      <span>模考</span>
+    </button>
+    <button class="m-tab" data-view="review">
+      <span class="m-ico">★</span>
+      <span>错题</span>
+      <span class="m-badge hidden" id="wrongBadgeMobile">0</span>
+    </button>
+    <button class="m-tab" data-view="formulas">
+      <span class="m-ico">∫</span>
+      <span>公式</span>
+    </button>
+    <button class="m-tab" data-view="sync">
+      <span class="m-ico">⚙</span>
+      <span>题库</span>
+    </button>
+  </nav>
 
   <script src="questions.js"></script>
   <script src="app.js"></script>

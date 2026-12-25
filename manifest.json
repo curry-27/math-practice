@@ -1,0 +1,19 @@
+{
+  "name": "同济高数上 · 智能刷题学习台",
+  "short_name": "高数刷题",
+  "description": "同济版《高等数学》上册全单元刷题、证明大题、应用大题、限时模考与公式速查，支持离线使用。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f3f6fb",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./app_icon.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

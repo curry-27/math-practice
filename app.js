@@ -105,6 +105,11 @@
     $('statStreak').textContent = state.stats.streak;
     $('statBankSize').textContent = `${poolSize} 题+随机`;
     $('wrongBadge').textContent = state.wrongBank.length;
+    const mBadge = $('wrongBadgeMobile');
+    if (mBadge) {
+      mBadge.textContent = state.wrongBank.length;
+      mBadge.classList.toggle('hidden', state.wrongBank.length === 0);
+    }
     $('revWrongNum').textContent = state.wrongBank.length;
     $('revFavNum').textContent = state.favBank.length;
 
@@ -146,9 +151,13 @@
     document.querySelectorAll('.main-tab').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.view === viewName);
     });
+    document.querySelectorAll('.m-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.view === viewName);
+    });
     document.querySelectorAll('.view-panel').forEach(sec => {
       sec.classList.toggle('active', sec.id === `view-${viewName}`);
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     if (viewName === 'review') renderReviewList();
     if (viewName === 'formulas') renderFormulas();
   }
@@ -663,11 +672,18 @@
 
   // ==================== 绑定全部交互 ====================
   function bindEvents() {
-    // 顶部主导航
+    // 顶部主导航 & 手机底部导航
     $('mainTabs').addEventListener('click', e => {
       const btn = e.target.closest('.main-tab');
       if (btn) switchView(btn.dataset.view);
     });
+    const mBar = $('mobileTabbar');
+    if (mBar) {
+      mBar.addEventListener('click', e => {
+        const btn = e.target.closest('.m-tab');
+        if (btn) switchView(btn.dataset.view);
+      });
+    }
 
     $('btnQuickSync').addEventListener('click', () => pullRemoteBank(false));
     $('btnScratchToggle').addEventListener('click', () => {
@@ -897,6 +913,10 @@
     // 联网时静默检查一次在线题库源（若走 HTTP 服务则自动合并最新题）
     if (navigator.onLine && location.protocol.startsWith('http')) {
       pullRemoteBank(true);
+    }
+    // 注册 PWA 离线缓存 Service Worker（支持 HTTPS 与本地服务）
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
     setTimeout(() => renderMath(document.body), 400);
   });
