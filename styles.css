@@ -348,6 +348,7 @@ body {
 .action-chip:hover { border-color: var(--primary); color: var(--primary); }
 .action-chip.chip-ai { border-color: #c4b5fd; color: #7c3aed; }
 .action-chip.faved { background: #fef3c7; border-color: #f59e0b; color: #b45309; }
+.action-chip.in-wrong { background: var(--danger-bg); border-color: rgba(220, 38, 38, 0.45); color: var(--danger); font-weight: 600; }
 
 .q-prompt {
   font-size: 17.5px;

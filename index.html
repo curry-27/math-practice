@@ -100,6 +100,7 @@
               <span class="badge badge-purple hidden" id="qOnlineTag">联网新题</span>
             </div>
             <div class="q-actions">
+              <button class="action-chip" id="btnToggleWrong" title="随时将本题加入或移出错题本">+ 错题本</button>
               <button class="action-chip" id="btnFav">☆ 收藏</button>
               <button class="action-chip" id="btnHint">提示 (H)</button>
               <button class="action-chip chip-ai" id="btnAiNew">AI 实时出新题</button>
@@ -290,19 +291,24 @@
         <div class="card sync-card">
           <h3>2. 联网 AI 实时出题与答疑</h3>
           <p class="section-desc">
-            填入任意 OpenAI 兼容接口（如 DeepSeek、通义千问、硅基流动等），即可解锁“AI 实时出新题”、“AI 批量扩充题库”和“单题追问讲解”。密钥仅存本机浏览器。
+            默认支持 <strong>Google Gemini API</strong>（可在 aistudio.google.com 申请 Key），也支持通义千问或任意 OpenAI 兼容接口。密钥仅存你本机浏览器。
           </p>
+          <div class="btn-row" id="aiPresetRow" style="margin-bottom: 12px;">
+            <button class="action-chip" type="button" data-preset="gemini">Google Gemini（推荐）</button>
+            <button class="action-chip" type="button" data-preset="qwen">通义千问</button>
+            <button class="action-chip" type="button" data-preset="custom">自定义</button>
+          </div>
           <div class="field">
             <label for="aiBaseUrl">API Base URL</label>
-            <input type="text" id="aiBaseUrl" class="text-input" placeholder="https://api.deepseek.com/v1" />
+            <input type="text" id="aiBaseUrl" class="text-input" placeholder="https://generativelanguage.googleapis.com/v1beta/openai" />
           </div>
           <div class="field">
             <label for="aiModel">模型名称</label>
-            <input type="text" id="aiModel" class="text-input" placeholder="deepseek-chat" />
+            <input type="text" id="aiModel" class="text-input" placeholder="gemini-2.5-flash" />
           </div>
           <div class="field">
             <label for="aiApiKey">API Key</label>
-            <input type="password" id="aiApiKey" class="text-input" placeholder="sk-..." />
+            <input type="password" id="aiApiKey" class="text-input" placeholder="AIza... 或 sk-..." />
           </div>
           <div class="btn-row">
             <button class="btn btn-primary" id="btnSaveAi">保存 AI 配置</button>

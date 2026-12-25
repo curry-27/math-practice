@@ -58,8 +58,8 @@
     applyTheme(theme);
 
     const ai = getAiConfig();
-    $('aiBaseUrl').value = ai.baseUrl || 'https://api.deepseek.com/v1';
-    $('aiModel').value = ai.model || 'deepseek-chat';
+    $('aiBaseUrl').value = ai.baseUrl || 'https://generativelanguage.googleapis.com/v1beta/openai';
+    $('aiModel').value = ai.model || 'gemini-2.5-flash';
     $('aiApiKey').value = ai.apiKey || '';
     $('remoteBankUrl').value = state.onlineBank.sourceUrl || './remote_bank_sample.json';
   }
@@ -215,6 +215,7 @@
     $('noteInput').value = state.notes[cur.id] || '';
 
     updateFavButton();
+    updateWrongButton();
     renderAnswerInputArea();
     renderMath($('questionCard'));
   }
@@ -224,6 +225,14 @@
     const btn = $('btnFav');
     btn.textContent = isFav ? '★ 已收藏' : '☆ 收藏';
     btn.classList.toggle('faved', isFav);
+  }
+
+  function updateWrongButton() {
+    const btn = $('btnToggleWrong');
+    if (!btn) return;
+    const inWrong = state.wrongBank.some(item => item.id === state.currentQ?.id);
+    btn.textContent = inWrong ? '✓ 已在错题本' : '+ 错题本';
+    btn.classList.toggle('in-wrong', inWrong);
   }
 
   function renderAnswerInputArea() {
@@ -270,6 +279,7 @@
       state.wrongBank.unshift(q);
       if (state.wrongBank.length > 100) state.wrongBank.pop();
     }
+    updateWrongButton();
   }
 
   function submitChoice(idx) {
@@ -348,19 +358,50 @@
 
   async function callAI(messages) {
     const cfg = getAiConfig();
-    if (!cfg.baseUrl || !cfg.apiKey || !cfg.model) {
+    const baseUrl = (cfg.baseUrl || 'https://generativelanguage.googleapis.com/v1beta/openai').trim();
+    const model = (cfg.model || 'gemini-2.5-flash').trim();
+    const apiKey = (cfg.apiKey || '').trim();
+    if (!apiKey) {
       switchView('sync');
-      throw new Error('请先在「联网与题库」页面填入 AI 的 Base URL、模型和 API Key');
+      throw new Error('请先在「联网与题库」页面填入你的 Google Gemini（或兼容接口）API Key');
     }
-    const resp = await fetch(cfg.baseUrl.replace(/\/+$/, '') + '/chat/completions', {
+
+    // 兼容 Google Gemini 原生地址（不带 /openai 后缀时自动走原生 generateContent）
+    if (baseUrl.includes('generativelanguage.googleapis.com') && !baseUrl.includes('/openai')) {
+      const endpoint = `${baseUrl.replace(/\/+$/, '')}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const sysMsg = messages.find(m => m.role === 'system')?.content || '';
+      const userText = messages.filter(m => m.role !== 'system').map(m => m.content).join('\n\n');
+      const body = {
+        contents: [{ role: 'user', parts: [{ text: userText }] }],
+        generationConfig: { temperature: 0.45 }
+      };
+      if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg }] };
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!resp.ok) {
+        const t = await resp.text();
+        throw new Error(`Gemini 接口错误 (${resp.status})：${t.slice(0, 120)}`);
+      }
+      const data = await resp.json();
+      return data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+    }
+
+    // 标准 OpenAI 兼容接口（含 Google Gemini /v1beta/openai 兼容端点、通义千问等）
+    const resp = await fetch(baseUrl.replace(/\/+$/, '') + '/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + cfg.apiKey
+        Authorization: 'Bearer ' + apiKey
       },
-      body: JSON.stringify({ model: cfg.model, messages, temperature: 0.45 })
+      body: JSON.stringify({ model, messages, temperature: 0.45 })
     });
-    if (!resp.ok) throw new Error(`AI 接口错误 (${resp.status})`);
+    if (!resp.ok) {
+      const t = await resp.text();
+      throw new Error(`AI 接口错误 (${resp.status})：${t.slice(0, 120)}`);
+    }
     const data = await resp.json();
     return data.choices?.[0]?.message?.content || '';
   }
@@ -727,6 +768,19 @@
     $('chkDynamic').addEventListener('change', e => { state.dynamicEnabled = e.target.checked; });
 
     // 题目卡片操作
+    const btnToggleWrong = $('btnToggleWrong');
+    if (btnToggleWrong) {
+      btnToggleWrong.addEventListener('click', () => {
+        const q = state.currentQ;
+        if (!q) return;
+        const idx = state.wrongBank.findIndex(x => x.id === q.id);
+        if (idx >= 0) state.wrongBank.splice(idx, 1);
+        else state.wrongBank.unshift(q);
+        saveState();
+        updateWrongButton();
+      });
+    }
+
     $('btnFav').addEventListener('click', () => {
       const q = state.currentQ;
       const idx = state.favBank.findIndex(x => x.id === q.id);
@@ -834,6 +888,25 @@
     });
 
     // 联网与设置事件
+    const presetRow = $('aiPresetRow');
+    if (presetRow) {
+      presetRow.addEventListener('click', e => {
+        const btn = e.target.closest('[data-preset]');
+        if (!btn) return;
+        const p = btn.dataset.preset;
+        if (p === 'gemini') {
+          $('aiBaseUrl').value = 'https://generativelanguage.googleapis.com/v1beta/openai';
+          $('aiModel').value = 'gemini-2.5-flash';
+        } else if (p === 'qwen') {
+          $('aiBaseUrl').value = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+          $('aiModel').value = 'qwen-plus';
+        } else {
+          $('aiBaseUrl').value = '';
+          $('aiModel').value = '';
+          $('aiBaseUrl').focus();
+        }
+      });
+    }
     $('btnPullBank').addEventListener('click', () => pullRemoteBank(false));
     $('btnAiBatchBank').addEventListener('click', batchAiExpandBank);
     $('btnSaveAi').addEventListener('click', () => {
