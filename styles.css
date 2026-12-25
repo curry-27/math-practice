@@ -657,7 +657,7 @@ kbd {
 .field { margin-bottom: 12px; }
 .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
 .field .text-input { width: 100%; }
-.sync-log { margin-top: 10px; font-size: 13px; color: var(--primary); min-height: 20px; }
+.sync-log { margin-top: 10px; font-size: 13px; color: var(--primary); min-height: 20px; white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
 
 .hidden { display: none !important; }
 

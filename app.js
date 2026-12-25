@@ -58,8 +58,8 @@
     applyTheme(theme);
 
     const ai = getAiConfig();
-    $('aiBaseUrl').value = ai.baseUrl || 'https://generativelanguage.googleapis.com/v1beta/openai';
-    $('aiModel').value = ai.model || 'gemini-3-flash-preview';
+    $('aiBaseUrl').value = ai.baseUrl || 'https://generativelanguage.googleapis.com/v1beta';
+    $('aiModel').value = ai.model || 'gemini-3.8-flash';
     $('aiApiKey').value = ai.apiKey || '';
     $('remoteBankUrl').value = state.onlineBank.sourceUrl || './remote_bank_sample.json';
   }
@@ -356,31 +356,123 @@
     }
   }
 
-  // 自动查询当前 Gemini API Key 真实可用的最新 Flash 文本模型
-  async function detectBestGeminiModel(apiKey) {
+  // 按版本号与免费层可用优先级排序候选 Gemini 文本模型
+  function rankGeminiModel(name) {
+    const n = name.toLowerCase();
+    let score = 0;
+    // 优先 flash / flash-lite / hydrogen 这类带免费额度的轻量高配模型
+    if (n.includes('flash-lite')) score += 400;
+    else if (n.includes('flash')) score += 380;
+    else if (n.includes('hydrogen') || n.includes('helium')) score += 350;
+    else if (n.includes('pro')) score += 150;
+    else score += 100;
+
+    // 正式版优于 preview / exp / latest 别名（避免命中 limit:0 的实验模型）
+    if (!/preview|exp|latest|thinking/.test(n)) score += 60;
+    if (/exp|latest/.test(n)) score -= 50;
+
+    // 提取主次版本号（如 3.8 -> +38，3.5 -> +35，2.5 -> +25）
+    const ver = n.match(/gemini-(\d+)(?:\.(\d+))?/);
+    if (ver) {
+      score += Number(ver[1]) * 10 + Number(ver[2] || 0);
+    }
+    return score;
+  }
+
+  async function listGeminiCandidates(apiKey) {
     const resp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
     );
-    if (!resp.ok) throw new Error(`拉取模型列表失败 (${resp.status})`);
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => '');
+      throw new Error(`无法获取模型列表 (HTTP ${resp.status})：${txt.slice(0, 100)}`);
+    }
     const data = await resp.json();
     const list = (data.models || [])
       .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
       .map(m => (m.name || '').replace(/^models\//, ''))
       .filter(name =>
         name.startsWith('gemini-') &&
-        !/image|tts|audio|embedding|aqa|vision|robotics|computer-use|deep-research|2\.5-flash$/i.test(name)
+        !/image|tts|audio|embedding|aqa|vision|robotics|computer-use|deep-research|veo|imagen|nano|gemma/i.test(name)
       );
-    if (list.length === 0) throw new Error('未找到可用的 Gemini 文本模型');
-    // 优先选择最新版本的 flash 模型（按版本倒序），其次 flash-lite，其次任意 gemini 文本模型
-    const flashModels = list.filter(n => /flash/i.test(n) && !/lite/i.test(n)).sort().reverse();
-    const liteModels = list.filter(n => /flash-lite/i.test(n)).sort().reverse();
-    return flashModels[0] || liteModels[0] || list.sort().reverse()[0];
+    return Array.from(new Set(list)).sort((a, b) => rankGeminiModel(b) - rankGeminiModel(a));
   }
 
-  async function callAI(messages, retried = false) {
+  // 直接走 Google Gemini 官方原生 generateContent（避免 /openai 兼容层差异）
+  async function invokeGeminiNative(apiKey, model, messages, isProbe = false) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const sysMsg = messages.find(m => m.role === 'system')?.content || '';
+    const userText = messages.filter(m => m.role !== 'system').map(m => m.content).join('\n\n');
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: userText }] }],
+      generationConfig: { temperature: 0.45 }
+    };
+    if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg }] };
+
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!resp.ok) {
+      const raw = await resp.text().catch(() => '');
+      const err = new Error(`HTTP ${resp.status}`);
+      err.status = resp.status;
+      err.raw = raw;
+      throw err;
+    }
+    const data = await resp.json();
+    if (isProbe) {
+      // 探活只要拿到 HTTP 200 且有 candidates 即确认该模型可用（兼容思考型模型）
+      if (Array.isArray(data.candidates) && data.candidates.length > 0) return 'OK';
+      throw new Error('探测响应异常');
+    }
+    const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+    if (!text) throw new Error('模型返回内容为空');
+    return text;
+  }
+
+  // 真机实测探测：逐个试探候选模型，直到找到真正返回 200 OK（非 404 且非 429 limit:0）的模型
+  async function findWorkingGeminiModel(apiKey, preferredModel, onProgress, skipModel = null) {
+    const candidates = await listGeminiCandidates(apiKey);
+    if (candidates.length === 0) {
+      throw new Error('该 API Key 下未查到任何可用的 Gemini 文本模型。');
+    }
+    const ordered = [];
+    if (preferredModel && preferredModel !== skipModel && candidates.includes(preferredModel)) {
+      ordered.push(preferredModel);
+    }
+    candidates.forEach(c => {
+      if (c !== skipModel && !ordered.includes(c)) ordered.push(c);
+    });
+
+    const tested = [];
+    const maxTry = Math.min(ordered.length, 8);
+    for (let i = 0; i < maxTry; i++) {
+      const m = ordered[i];
+      if (onProgress) onProgress(`正在实测 (${i + 1}/${maxTry})：${m} ...`);
+      try {
+        await invokeGeminiNative(apiKey, m, [{ role: 'user', content: 'Reply OK' }], true);
+        return { model: m, tested };
+      } catch (e) {
+        tested.push(`${m}(${e.status || 'ERR'})`);
+        // 400/401/403 属于密钥无效或地区直接封禁，无需再试其他模型
+        if (e.status === 400 || e.status === 401 || e.status === 403) {
+          throw new Error(`API Key 或地区权限被拒绝 (HTTP ${e.status})，请检查密钥是否正确以及代理节点是否在美国/日本/新加坡。`);
+        }
+      }
+    }
+    throw new Error(
+      `已实测 ${maxTry} 个 Gemini 模型均不可用（${tested.join('、')}）。\n` +
+      `原因：Google 对当前账号免费层或当前代理节点地区限制了配额（429 limit:0）。\n` +
+      `解决：① 把代理切到美国/日本/新加坡节点再点「自动检测可用模型」；② 或在 AI Studio 绑定每月 $10 赠金结算账户解除免费层限制。`
+    );
+  }
+
+  async function callAI(messages) {
     const cfg = getAiConfig();
-    const baseUrl = (cfg.baseUrl || 'https://generativelanguage.googleapis.com/v1beta/openai').trim();
-    let model = (cfg.model || 'gemini-3-flash-preview').trim();
+    const baseUrl = (cfg.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').trim();
+    let model = (cfg.model || 'gemini-3.8-flash').trim();
     const apiKey = (cfg.apiKey || '').trim();
     if (!apiKey) {
       switchView('sync');
@@ -389,48 +481,23 @@
 
     const isGoogle = baseUrl.includes('generativelanguage.googleapis.com');
 
-    // 如果用户本地保存的还是已下线的旧模型 gemini-2.5-flash，首次调用自动检测最新可用模型
-    if (isGoogle && !retried && model === 'gemini-2.5-flash') {
+    // Google Gemini 统一走官方原生接口 + 遇 404/429 自动实测切换可用模型
+    if (isGoogle) {
       try {
-        const fresh = await detectBestGeminiModel(apiKey);
-        if (fresh) {
-          model = fresh;
+        return await invokeGeminiNative(apiKey, model, messages);
+      } catch (e) {
+        if (e.status === 404 || e.status === 429) {
+          const { model: working } = await findWorkingGeminiModel(apiKey, null, null, model);
+          model = working;
           localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model, apiKey }));
           if ($('aiModel')) $('aiModel').value = model;
+          return await invokeGeminiNative(apiKey, model, messages);
         }
-      } catch (_) {}
+        throw new Error(`Gemini 调用失败 (HTTP ${e.status || '网络错误'})：${(e.raw || e.message || '').slice(0, 120)}`);
+      }
     }
 
-    // 兼容 Google Gemini 原生地址（不带 /openai 后缀时自动走原生 generateContent）
-    if (isGoogle && !baseUrl.includes('/openai')) {
-      const endpoint = `${baseUrl.replace(/\/+$/, '')}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const sysMsg = messages.find(m => m.role === 'system')?.content || '';
-      const userText = messages.filter(m => m.role !== 'system').map(m => m.content).join('\n\n');
-      const body = {
-        contents: [{ role: 'user', parts: [{ text: userText }] }],
-        generationConfig: { temperature: 0.45 }
-      };
-      if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg }] };
-      const resp = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      if (resp.status === 404 && !retried) {
-        const fresh = await detectBestGeminiModel(apiKey);
-        localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model: fresh, apiKey }));
-        if ($('aiModel')) $('aiModel').value = fresh;
-        return callAI(messages, true);
-      }
-      if (!resp.ok) {
-        const t = await resp.text();
-        throw new Error(`Gemini 接口错误 (${resp.status})：${t.slice(0, 140)}`);
-      }
-      const data = await resp.json();
-      return data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
-    }
-
-    // 标准 OpenAI 兼容接口（含 Google Gemini /v1beta/openai 兼容端点、通义千问等）
+    // 其他 OpenAI 兼容接口（通义千问 / 自定义等）
     const resp = await fetch(baseUrl.replace(/\/+$/, '') + '/chat/completions', {
       method: 'POST',
       headers: {
@@ -439,15 +506,9 @@
       },
       body: JSON.stringify({ model, messages, temperature: 0.45 })
     });
-    if (resp.status === 404 && isGoogle && !retried) {
-      const fresh = await detectBestGeminiModel(apiKey);
-      localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model: fresh, apiKey }));
-      if ($('aiModel')) $('aiModel').value = fresh;
-      return callAI(messages, true);
-    }
     if (!resp.ok) {
-      const t = await resp.text();
-      throw new Error(`AI 接口错误 (${resp.status})：${t.slice(0, 140)}`);
+      const t = await resp.text().catch(() => '');
+      throw new Error(`AI 接口错误 (HTTP ${resp.status})：${t.slice(0, 120)}`);
     }
     const data = await resp.json();
     return data.choices?.[0]?.message?.content || '';
@@ -961,8 +1022,8 @@
         if (!btn) return;
         const p = btn.dataset.preset;
         if (p === 'gemini') {
-          $('aiBaseUrl').value = 'https://generativelanguage.googleapis.com/v1beta/openai';
-          $('aiModel').value = 'gemini-3-flash-preview';
+          $('aiBaseUrl').value = 'https://generativelanguage.googleapis.com/v1beta';
+          $('aiModel').value = 'gemini-3.8-flash';
         } else if (p === 'qwen') {
           $('aiBaseUrl').value = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
           $('aiModel').value = 'qwen-plus';
@@ -988,17 +1049,25 @@
     if (btnDetect) {
       btnDetect.addEventListener('click', async () => {
         const apiKey = $('aiApiKey').value.trim();
-        const baseUrl = $('aiBaseUrl').value.trim() || 'https://generativelanguage.googleapis.com/v1beta/openai';
+        const baseUrl = $('aiBaseUrl').value.trim() || 'https://generativelanguage.googleapis.com/v1beta';
+        const preferred = $('aiModel').value.trim();
         if (!apiKey) return alert('请先粘入你的 Gemini API Key');
         btnDetect.disabled = true;
-        if ($('aiTestLog')) $('aiTestLog').textContent = '正在向 Google 查询当前账号可用模型...';
+        if ($('aiTestLog')) $('aiTestLog').textContent = '正在拉取模型列表并逐个实测可用性...';
         try {
-          const best = await detectBestGeminiModel(apiKey);
-          $('aiModel').value = best;
-          localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model: best, apiKey }));
-          if ($('aiTestLog')) $('aiTestLog').textContent = `检测成功！已自动切换并保存可用模型：${best}`;
+          const { model: working } = await findWorkingGeminiModel(apiKey, preferred, msg => {
+            if ($('aiTestLog')) $('aiTestLog').textContent = msg;
+          });
+          $('aiBaseUrl').value = 'https://generativelanguage.googleapis.com/v1beta';
+          $('aiModel').value = working;
+          localStorage.setItem(AI_KEY, JSON.stringify({
+            baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+            model: working,
+            apiKey
+          }));
+          if ($('aiTestLog')) $('aiTestLog').textContent = `实测通过（200 OK）！已锁定当前账号真正可用的模型：${working}`;
         } catch (err) {
-          if ($('aiTestLog')) $('aiTestLog').textContent = `检测失败：${err.message}`;
+          if ($('aiTestLog')) $('aiTestLog').textContent = err.message;
         } finally {
           btnDetect.disabled = false;
         }
