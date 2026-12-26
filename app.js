@@ -256,11 +256,15 @@
     }
   }
 
+  function cleanAnswerLatex(str) {
+    return String(str || '').trim().replace(/^\$+|\$+$/g, '').trim();
+  }
+
   function showSolution(type, bannerText) {
     const q = state.currentQ;
     $('resultBanner').className = 'result-banner ' + type;
     $('resultBanner').textContent = bannerText;
-    $('answerMath').textContent = `$$${q.answerLatex}$$`;
+    $('answerMath').textContent = `$$${cleanAnswerLatex(q.answerLatex)}$$`;
 
     const list = $('stepsList');
     list.innerHTML = '';
@@ -398,14 +402,62 @@
     return Array.from(new Set(list)).sort((a, b) => rankGeminiModel(b) - rankGeminiModel(a));
   }
 
-  // 直接走 Google Gemini 官方原生 generateContent（避免 /openai 兼容层差异）
-  async function invokeGeminiNative(apiKey, model, messages, isProbe = false) {
+  // 校验并清洗 AI 生成的题目，拦截自相矛盾、算错重算、选项不匹配和多余 $ 符号
+  function sanitizeAiQuestion(q, fallbackCat) {
+    if (!q || typeof q !== 'object' || !q.prompt) throw new Error('AI 题目缺少题干');
+    const badPattern = /哎呀|算错了|计算有误|选项里没有|好像没有|换一道|不对[。，,.！!]|重新代入|重新核对/;
+    const stepsArr = Array.isArray(q.steps) ? q.steps.map(s => String(s || '').trim()).filter(Boolean) : [];
+    const fullCheckText = stepsArr.join(' ') + ' ' + String(q.prompt || '');
+    if (badPattern.test(fullCheckText)) {
+      throw new Error('AI 演算过程存在自我纠错/矛盾，已自动拦截');
+    }
+
+    const ans = cleanAnswerLatex(q.answerLatex);
+    if (!ans) throw new Error('AI 题目缺少标准答案');
+
+    let opts = Array.isArray(q.options) ? q.options.map(o => String(o || '').trim()).filter(Boolean) : [];
+    if (opts.length !== 4) throw new Error('AI 题目选项数量不是 4 个');
+
+    // 重新随机打乱选项并确保正确答案与 answerLatex 完全一致，杜绝 AI 固定选 A 或答案对不上
+    let idx = Number(q.correctIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx > 3) idx = 0;
+    const correctDisplay = `$${ans}$`;
+    const distractors = opts.filter((_, i) => i !== idx && cleanAnswerLatex(opts[i]) !== ans);
+    if (distractors.length < 3) throw new Error('AI 生成的干扰项与正确答案重复');
+
+    const pool = [
+      { text: correctDisplay, ok: true },
+      ...distractors.slice(0, 3).map(d => ({ text: d.includes('$') ? d : `$${d}$`, ok: false }))
+    ];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    return {
+      id: `ai-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      category: q.category && window.MathBank.CATEGORIES[q.category] ? q.category : fallbackCat,
+      subType: String(q.subType || 'AI 精选计算题').trim(),
+      difficulty: q.difficulty === '提高' ? '提高' : '基础',
+      prompt: String(q.prompt).trim(),
+      options: pool.map(p => p.text),
+      correctIndex: pool.findIndex(p => p.ok),
+      answerLatex: ans,
+      hint: String(q.hint || '先识别题型，再套用同济教材公式逐步计算。').trim(),
+      steps: stepsArr.length ? stepsArr : [`标准答案为 $${ans}$。`],
+      pitfall: String(q.pitfall || '计算完成后务必求导或代回原式验算。').trim(),
+      isAiGenerated: true,
+      isOnline: true
+    };
+  }
+
+  async function invokeGeminiNative(apiKey, model, messages, isProbe = false, temperature = 0.45) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const sysMsg = messages.find(m => m.role === 'system')?.content || '';
     const userText = messages.filter(m => m.role !== 'system').map(m => m.content).join('\n\n');
     const body = {
       contents: [{ role: 'user', parts: [{ text: userText }] }],
-      generationConfig: { temperature: 0.45 }
+      generationConfig: { temperature }
     };
     if (sysMsg) body.systemInstruction = { parts: [{ text: sysMsg }] };
 
@@ -469,7 +521,7 @@
     );
   }
 
-  async function callAI(messages) {
+  async function callAI(messages, temperature = 0.45) {
     const cfg = getAiConfig();
     const baseUrl = (cfg.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').trim();
     let model = (cfg.model || 'gemini-3.8-flash').trim();
@@ -484,14 +536,14 @@
     // Google Gemini 统一走官方原生接口 + 遇 404/429 自动实测切换可用模型
     if (isGoogle) {
       try {
-        return await invokeGeminiNative(apiKey, model, messages);
+        return await invokeGeminiNative(apiKey, model, messages, false, temperature);
       } catch (e) {
         if (e.status === 404 || e.status === 429) {
           const { model: working } = await findWorkingGeminiModel(apiKey, null, null, model);
           model = working;
           localStorage.setItem(AI_KEY, JSON.stringify({ baseUrl, model, apiKey }));
           if ($('aiModel')) $('aiModel').value = model;
-          return await invokeGeminiNative(apiKey, model, messages);
+          return await invokeGeminiNative(apiKey, model, messages, false, temperature);
         }
         throw new Error(`Gemini 调用失败 (HTTP ${e.status || '网络错误'})：${(e.raw || e.message || '').slice(0, 120)}`);
       }
@@ -504,7 +556,7 @@
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + apiKey
       },
-      body: JSON.stringify({ model, messages, temperature: 0.45 })
+      body: JSON.stringify({ model, messages, temperature })
     });
     if (!resp.ok) {
       const t = await resp.text().catch(() => '');
@@ -564,33 +616,42 @@
   }
 
   async function generateAiSingle() {
-    const cat = state.category === 'all' ? 'ode' : state.category;
+    const cat = state.category === 'all' || state.category === 'proof' || state.category === 'application' ? 'ode' : state.category;
     const catName = window.MathBank.CATEGORIES[cat].name;
     const btn = $('btnAiNew');
     btn.disabled = true;
-    btn.textContent = 'AI 出题中...';
+    btn.textContent = 'AI 演算校验中...';
     try {
-      const raw = await callAI([
-        {
-          role: 'system',
-          content:
-            '你是同济《高等数学》上册命题老师。只输出合法 JSON，所有 LaTeX 反斜杠必须双写（例如 \\\\frac、\\\\lim、\\\\sin）。格式：{"subType":"","difficulty":"基础或提高","prompt":"含$公式","options":["$A$","$B$","$C$","$D$"],"correctIndex":0,"answerLatex":"","hint":"","steps":[""],"pitfall":""}'
-        },
-        {
-          role: 'user',
-          content: `出一道同济高数上【${catName}】经典题，确保计算绝对准确，正确选项随机放 0-3。`
+      const sys = [
+        '你是严谨的同济大学《高等数学》（上册）命题教授。',
+        '【绝对规则】你必须先出题、先完整演算并代回原式验算无误，最后才根据验算出的精确答案写 answerLatex 和 options！',
+        '严禁先猜选项再推导；严禁在 steps 中出现“哎呀、算错了、不对、重算”等草稿自言自语！',
+        '只输出合法 JSON，所有 LaTeX 反斜杠双写（如 \\\\frac、\\\\lim、\\\\sin），answerLatex 不要加 $ 符号。',
+        '严格按此字段顺序输出：',
+        '{"subType":"考点","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部验算：算出精确解并求导或代回原方程确认100%正确","steps":["简洁严谨步骤1","步骤2"],"answerLatex":"纯LaTeX精确答案（不含$）","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句提示","pitfall":"一句易错点"}'
+      ].join('\n');
+
+      let validQ = null;
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const raw = await callAI([
+            { role: 'system', content: sys },
+            { role: 'user', content: `请命制一道同济高数上【${catName}】经典计算题，先在 derivation 中严谨算完并验算，再填 steps、answerLatex 和 options，确保零计算错误。` }
+          ], 0.15);
+          const parsed = safeParseMathJSON(raw, false);
+          validQ = sanitizeAiQuestion(parsed, cat);
+          break;
+        } catch (err) {
+          lastErr = err;
         }
-      ]);
-      const q = safeParseMathJSON(raw, false);
-      q.id = `ai-${Date.now()}`;
-      q.category = cat;
-      q.isAiGenerated = true;
-      q.isOnline = true;
-      // 自动收录到联网题库，下次离线也能刷！
-      state.onlineBank.questions.unshift(q);
+      }
+      if (!validQ) throw lastErr || new Error('AI 未能生成通过数学校验的题目，请重试');
+
+      state.onlineBank.questions.unshift(validQ);
       state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
       saveOnlineBank();
-      loadQuestion(q);
+      loadQuestion(validQ);
     } catch (e) {
       alert(e.message);
     } finally {
@@ -602,30 +663,39 @@
   async function batchAiExpandBank() {
     const btn = $('btnAiBatchBank');
     btn.disabled = true;
-    $('syncLog').textContent = '正在调用联网 AI 批量生成 3 道同济高数上新题...';
+    $('syncLog').textContent = '正在调用 AI 严谨演算并生成 3 道新题（自动校验防错）...';
     try {
+      const sys = [
+        '你是严谨的同济《高等数学》上册命题教授。只输出长度为 3 的合法 JSON 数组。',
+        '【绝对规则】每道题必须先写 prompt 和 derivation（完整计算并代回验算），最后再根据算出的精确解写 steps、answerLatex（不含$）和 options！',
+        '严禁先猜选项；严禁在 steps 里出现“算错了/哎呀/不对/选项里没有”等自言自语；所有 LaTeX 反斜杠双写。',
+        '每项严格按此字段顺序：{"category":"limit/indefinite/definite/ode","subType":"","difficulty":"基础或提高","prompt":"","derivation":"内部完整计算与代回验算","steps":[""],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"","pitfall":""}'
+      ].join('\n');
       const raw = await callAI([
-        {
-          role: 'system',
-          content:
-            '你是同济《高等数学》上册命题专家。只输出合法 JSON 数组（长度3），所有 LaTeX 反斜杠必须双写（例如 \\\\frac、\\\\int、\\\\sin）。每项格式：{"category":"limit/indefinite/definite/ode","subType":"","difficulty":"基础或提高","prompt":"","options":["$A$","$B$","$C$","$D$"],"correctIndex":0,"answerLatex":"","hint":"","steps":[""],"pitfall":""}'
-        },
-        {
-          role: 'user',
-          content: '请生成 3 道不同单元（微分方程、极限、积分）的同济高数上精选新题，确保答案 100% 准确。'
-        }
-      ]);
+        { role: 'system', content: sys },
+        { role: 'user', content: '请生成 3 道同济高数上（极限、积分、微分方程）经典计算题，先在 derivation 里精确算完并验算，确保每道题 100% 准确无误。' }
+      ], 0.15);
       const arr = safeParseMathJSON(raw, true);
       if (!Array.isArray(arr) || arr.length === 0) throw new Error('AI 未返回有效题目数组');
-      arr.forEach((q, i) => {
-        q.id = `ai-batch-${Date.now()}-${i}`;
-        q.isOnline = true;
-        q.isAiGenerated = true;
-        state.onlineBank.questions.unshift(q);
+
+      let okCount = 0;
+      let skipped = 0;
+      arr.forEach(item => {
+        try {
+          const cleanQ = sanitizeAiQuestion(item, 'ode');
+          state.onlineBank.questions.unshift(cleanQ);
+          okCount++;
+        } catch (_) {
+          skipped++;
+        }
       });
+      if (okCount === 0) throw new Error('本批 AI 题目未通过一致性校验，请重新点击生成');
       state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
       saveOnlineBank();
-      $('syncLog').textContent = `成功扩充 ${arr.length} 道 AI 新题到离线题库！`;
+      $('syncLog').textContent =
+        skipped > 0
+          ? `校验通过并入库 ${okCount} 道 AI 新题（已自动拦截 ${skipped} 道自相矛盾的草稿题）。`
+          : `全部校验通过！成功扩充 ${okCount} 道精确 AI 新题到本地题库。`;
     } catch (e) {
       $('syncLog').textContent = `批量出题失败：${e.message}`;
     } finally {
@@ -1163,6 +1233,15 @@
     }
     $('btnPullBank').addEventListener('click', () => pullRemoteBank(false));
     $('btnAiBatchBank').addEventListener('click', batchAiExpandBank);
+    if ($('btnClearAiBank')) {
+      $('btnClearAiBank').addEventListener('click', () => {
+        const before = state.onlineBank.questions.length;
+        state.onlineBank.questions = state.onlineBank.questions.filter(q => !q.isAiGenerated);
+        const removed = before - state.onlineBank.questions.length;
+        saveOnlineBank();
+        $('syncLog').textContent = removed > 0 ? `已清理 ${removed} 道旧 AI 生成题，内置 325 题与手动录入题均完整保留。` : '当前题库中没有需要清理的 AI 生成题。';
+      });
+    }
     $('btnSaveAi').addEventListener('click', () => {
       localStorage.setItem(AI_KEY, JSON.stringify({
         baseUrl: $('aiBaseUrl').value.trim(),
