@@ -514,6 +514,55 @@
     return data.choices?.[0]?.message?.content || '';
   }
 
+  // 安全解析含 LaTeX 公式的 AI JSON（自动修复 AI 返回单反斜杠如 \lim、\frac、\tan 导致的 JSON.parse 失败）
+  function safeParseMathJSON(raw, expectArray = false) {
+    let cleaned = String(raw || '').trim();
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+    const m = expectArray ? cleaned.match(/\[[\s\S]*\]/) : cleaned.match(/\{[\s\S]*\}/);
+    if (!m) throw new Error(expectArray ? 'AI 返回内容中未找到 JSON 数组' : 'AI 返回内容中未找到题目 JSON');
+    const jsonText = m[0];
+    try {
+      return JSON.parse(jsonText);
+    } catch (_) {
+      // 修复策略：扫描字符串内部，将非合法 JSON 转义以及常见 LaTeX 冲突命令（\frac, \tan, \to, \text, \right, \rho, \beta, \begin）的单反斜杠补为双反斜杠
+      let fixed = '';
+      let inStr = false;
+      for (let i = 0; i < jsonText.length; i++) {
+        const ch = jsonText[i];
+        if (!inStr) {
+          if (ch === '"') inStr = true;
+          fixed += ch;
+        } else {
+          if (ch === '"') {
+            inStr = false;
+            fixed += ch;
+          } else if (ch === '\\') {
+            const next = jsonText[i + 1] || '';
+            const rest = jsonText.slice(i + 1, i + 10);
+            if (next === '\\' || next === '"' || next === '/') {
+              fixed += '\\' + next;
+              i++;
+            } else if (next === 'u' && /^[0-9a-fA-F]{4}/.test(jsonText.slice(i + 2, i + 6))) {
+              fixed += '\\u';
+              i++;
+            } else if (next === 'n' && !/^(eq|e\b|u\b|abla)/.test(rest)) {
+              fixed += '\\n';
+              i++;
+            } else {
+              // 其余如 \lim, \sin, \frac, \tan, \to, \text, \right, \beta, \begin 等全部视为 LaTeX 反斜杠进行转义
+              fixed += '\\\\';
+            }
+          } else if (ch === '\n' || ch === '\r') {
+            fixed += '\\n';
+          } else {
+            fixed += ch;
+          }
+        }
+      }
+      return JSON.parse(fixed);
+    }
+  }
+
   async function generateAiSingle() {
     const cat = state.category === 'all' ? 'ode' : state.category;
     const catName = window.MathBank.CATEGORIES[cat].name;
@@ -525,16 +574,14 @@
         {
           role: 'system',
           content:
-            '你是同济《高等数学》上册命题老师。只输出合法 JSON：{"subType":"","difficulty":"基础或提高","prompt":"含$公式","options":["$A$","$B$","$C$","$D$"],"correctIndex":0,"answerLatex":"","hint":"","steps":[""],"pitfall":""}'
+            '你是同济《高等数学》上册命题老师。只输出合法 JSON，所有 LaTeX 反斜杠必须双写（例如 \\\\frac、\\\\lim、\\\\sin）。格式：{"subType":"","difficulty":"基础或提高","prompt":"含$公式","options":["$A$","$B$","$C$","$D$"],"correctIndex":0,"answerLatex":"","hint":"","steps":[""],"pitfall":""}'
         },
         {
           role: 'user',
           content: `出一道同济高数上【${catName}】经典题，确保计算绝对准确，正确选项随机放 0-3。`
         }
       ]);
-      const match = raw.match(/\{[\s\S]*\}/);
-      if (!match) throw new Error('AI 返回格式无法解析');
-      const q = JSON.parse(match[0]);
+      const q = safeParseMathJSON(raw, false);
       q.id = `ai-${Date.now()}`;
       q.category = cat;
       q.isAiGenerated = true;
@@ -561,16 +608,15 @@
         {
           role: 'system',
           content:
-            '你是同济《高等数学》上册命题专家。只输出合法 JSON 数组（长度3），每项格式：{"category":"limit/indefinite/definite/ode","subType":"","difficulty":"基础或提高","prompt":"","options":["$A$","$B$","$C$","$D$"],"correctIndex":0,"answerLatex":"","hint":"","steps":[""],"pitfall":""}'
+            '你是同济《高等数学》上册命题专家。只输出合法 JSON 数组（长度3），所有 LaTeX 反斜杠必须双写（例如 \\\\frac、\\\\int、\\\\sin）。每项格式：{"category":"limit/indefinite/definite/ode","subType":"","difficulty":"基础或提高","prompt":"","options":["$A$","$B$","$C$","$D$"],"correctIndex":0,"answerLatex":"","hint":"","steps":[""],"pitfall":""}'
         },
         {
           role: 'user',
           content: '请生成 3 道不同单元（微分方程、极限、积分）的同济高数上精选新题，确保答案 100% 准确。'
         }
       ]);
-      const match = raw.match(/\[[\s\S]*\]/);
-      if (!match) throw new Error('AI 返回不是合法 JSON 数组');
-      const arr = JSON.parse(match[0]);
+      const arr = safeParseMathJSON(raw, true);
+      if (!Array.isArray(arr) || arr.length === 0) throw new Error('AI 未返回有效题目数组');
       arr.forEach((q, i) => {
         q.id = `ai-batch-${Date.now()}-${i}`;
         q.isOnline = true;
@@ -835,6 +881,87 @@
     }
 
     $('btnQuickSync').addEventListener('click', () => pullRemoteBank(false));
+
+    // 独立「+ 添加新题」弹窗
+    const addModal = $('addQModal');
+    const openAddModal = () => {
+      if (!addModal) return;
+      if (state.category !== 'all') $('newQCat').value = state.category;
+      const isLongCat = $('newQCat').value === 'proof' || $('newQCat').value === 'application';
+      $('newQKind').value = isLongCat ? 'long' : 'choice';
+      $('newQOptsWrap').classList.toggle('hidden', $('newQKind').value === 'long');
+      addModal.classList.remove('hidden');
+    };
+    const closeAddModal = () => addModal && addModal.classList.add('hidden');
+
+    if ($('btnAddQuestion')) $('btnAddQuestion').addEventListener('click', openAddModal);
+    if ($('btnCloseAddQ')) $('btnCloseAddQ').addEventListener('click', closeAddModal);
+    if ($('btnCancelAddQ')) $('btnCancelAddQ').addEventListener('click', closeAddModal);
+    if (addModal) {
+      addModal.addEventListener('click', e => {
+        if (e.target === addModal) closeAddModal();
+      });
+    }
+    if ($('newQKind')) {
+      $('newQKind').addEventListener('change', () => {
+        $('newQOptsWrap').classList.toggle('hidden', $('newQKind').value === 'long');
+      });
+    }
+    if ($('newQCat')) {
+      $('newQCat').addEventListener('change', () => {
+        const isLongCat = $('newQCat').value === 'proof' || $('newQCat').value === 'application';
+        $('newQKind').value = isLongCat ? 'long' : 'choice';
+        $('newQOptsWrap').classList.toggle('hidden', $('newQKind').value === 'long');
+      });
+    }
+    if ($('btnSubmitAddQ')) {
+      $('btnSubmitAddQ').addEventListener('click', () => {
+        const prompt = $('newQPrompt').value.trim();
+        if (!prompt) return alert('请先填写题干！');
+        const cat = $('newQCat').value;
+        const isLong = $('newQKind').value === 'long';
+        const diff = $('newQDiff').value;
+        const subType = $('newQSub').value.trim() || '自定义录入题';
+        const ansRaw = $('newQAns').value.trim();
+        const stepsRaw = $('newQSteps').value.trim();
+        const pitfall = $('newQPitfall').value.trim() || '仔细核对推导步骤与符号。';
+
+        const q = {
+          id: `custom-${Date.now()}`,
+          category: cat,
+          subType,
+          difficulty: diff,
+          isLong,
+          isOnline: true,
+          prompt,
+          hint: pitfall,
+          steps: stepsRaw ? stepsRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean) : ['请对照标准答案自行核对关键步骤。'],
+          pitfall
+        };
+
+        if (!isLong) {
+          const opts = [0, 1, 2, 3].map(i => $(`newQOpt${i}`).value.trim()).filter(Boolean);
+          if (opts.length < 2) return alert('选择题请至少填写 2 个选项（或将题型切换为“主观大题”）。');
+          q.options = opts;
+          q.correctIndex = Math.min(Number($('newQCorrect').value) || 0, opts.length - 1);
+          q.answerLatex = ansRaw || opts[q.correctIndex].replace(/^\$+|\$+$/g, '');
+        } else {
+          q.answerLatex = ansRaw || '\\text{见下方详细解析}';
+        }
+
+        state.onlineBank.questions.unshift(q);
+        state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
+        saveOnlineBank();
+
+        // 清空表单、关闭弹窗并立刻跳转刷这道新题
+        ['newQSub', 'newQPrompt', 'newQOpt0', 'newQOpt1', 'newQOpt2', 'newQOpt3', 'newQAns', 'newQSteps', 'newQPitfall'].forEach(id => {
+          if ($(id)) $(id).value = '';
+        });
+        closeAddModal();
+        switchView('practice');
+        loadQuestion(q);
+      });
+    }
     $('btnScratchToggle').addEventListener('click', () => {
       switchView('practice');
       $('scratchCard').classList.toggle('hidden');

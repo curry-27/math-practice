@@ -2,7 +2,7 @@
 // 支持离线完整运行 + 联网实时合并更新题库
 
 window.MathBank = (function () {
-  const BANK_VERSION = '2026.12.24-v2';
+  const BANK_VERSION = '2026.12.26-v3-325';
 
   const CATEGORIES = {
     all: { id: 'all', name: '全部单元混刷', short: '全部', chapter: '上册综合' },

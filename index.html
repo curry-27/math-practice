@@ -41,6 +41,7 @@
 
       <div class="nav-utils">
         <span class="net-status" id="netStatus" title="当前网络状态">检测中</span>
+        <button class="icon-btn btn-add-q" id="btnAddQuestion" title="随时手动录入自己的新题目（支持选择题和大题）">+ 添加新题</button>
         <button class="icon-btn" id="btnQuickSync" title="一键联网更新题库">同步题库</button>
         <button class="icon-btn" id="btnScratchToggle" title="展开/收起草稿板">草稿板</button>
         <button class="icon-btn" id="btnThemeToggle" title="切换浅色/深色护眼模式">深色</button>
@@ -339,6 +340,85 @@
     </section>
   </div>
 
+  <!-- 独立弹窗：随时手动添加新题目 -->
+  <div class="modal-backdrop hidden" id="addQModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>添加新题目到题库</h3>
+        <button class="btn-close" id="btnCloseAddQ" type="button">×</button>
+      </div>
+      <div class="form-row-3">
+        <div class="field">
+          <label for="newQCat">所属单元</label>
+          <select id="newQCat" class="select-input">
+            <option value="limit">第1章 极限</option>
+            <option value="derivative">第2-3章 导数与中值</option>
+            <option value="indefinite">第4章 不定积分</option>
+            <option value="definite">第5-6章 定积分</option>
+            <option value="ode" selected>第7章 微分方程</option>
+            <option value="proof">证明大题</option>
+            <option value="application">应用大题</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="newQKind">题型</label>
+          <select id="newQKind" class="select-input">
+            <option value="choice">选择题（4 选项）</option>
+            <option value="long">主观大题 / 解答题</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="newQDiff">难度</label>
+          <select id="newQDiff" class="select-input">
+            <option value="基础">基础</option>
+            <option value="提高">提高</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="newQSub">考点标签（可选）</label>
+        <input type="text" id="newQSub" class="text-input" placeholder="例如：一阶线性微分方程 / 期末真题" />
+      </div>
+      <div class="field">
+        <label for="newQPrompt">题干（必填，公式可用 $...$ 包裹）</label>
+        <textarea id="newQPrompt" class="text-input self-textarea" rows="2" placeholder="例如：求微分方程 $y' + 2y = 4$ 的通解："></textarea>
+      </div>
+      <div id="newQOptsWrap">
+        <div class="form-row-2">
+          <div class="field"><label for="newQOpt0">选项 A（默认可设为正确项）</label><input type="text" id="newQOpt0" class="text-input" placeholder="例如：$y = Ce^{-2x} + 2$" /></div>
+          <div class="field"><label for="newQOpt1">选项 B</label><input type="text" id="newQOpt1" class="text-input" placeholder="干扰项 B" /></div>
+          <div class="field"><label for="newQOpt2">选项 C</label><input type="text" id="newQOpt2" class="text-input" placeholder="干扰项 C" /></div>
+          <div class="field"><label for="newQOpt3">选项 D</label><input type="text" id="newQOpt3" class="text-input" placeholder="干扰项 D" /></div>
+        </div>
+        <div class="field">
+          <label for="newQCorrect">正确选项</label>
+          <select id="newQCorrect" class="select-input">
+            <option value="0">A</option>
+            <option value="1">B</option>
+            <option value="2">C</option>
+            <option value="3">D</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="newQAns">标准答案（纯公式或文字，无需加 $）</label>
+        <input type="text" id="newQAns" class="text-input" placeholder="例如：y = Ce^{-2x} + 2" />
+      </div>
+      <div class="field">
+        <label for="newQSteps">分步解析（每行写一步，可选）</label>
+        <textarea id="newQSteps" class="text-input self-textarea" rows="2" placeholder="第一步：写出齐次通解...&#10;第二步：求特解..."></textarea>
+      </div>
+      <div class="field">
+        <label for="newQPitfall">思路提示 / 易错点（可选）</label>
+        <input type="text" id="newQPitfall" class="text-input" placeholder="例如：注意常数 C 不要漏乘指数项" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnCancelAddQ" type="button">取消</button>
+        <button class="btn btn-primary" id="btnSubmitAddQ" type="button">保存入库并立即刷这题</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 手机端类原生底部导航栏（仅移动端显示，大拇指单手直达） -->
   <nav class="mobile-tabbar" id="mobileTabbar" aria-label="底部导航">
     <button class="m-tab active" data-view="practice">
@@ -365,6 +445,9 @@
   </nav>
 
   <script src="questions.js"></script>
+  <script src="questions_extra_part1.js"></script>
+  <script src="questions_extra_part2.js"></script>
+  <script src="questions_extra_part3.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
