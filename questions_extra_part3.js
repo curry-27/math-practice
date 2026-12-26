@@ -49,7 +49,11 @@
       prompt: `计算极限：$$\\lim_{x \\to 0} \\frac{1 - \\cos ${a}x}{${b === 1 ? '' : b}x^2}$$`,
       options, correctIndex, answerLatex: ans,
       hint: `利用 $1 - \\cos(${a}x) \\sim \\frac{1}{2}(${a}x)^2 = ${frac(a * a, 2)}x^2$。`,
-      steps: [`分子等价于 $\\frac{1}{2}(${a}x)^2 = ${frac(a * a, 2)}x^2$，除以 $${b === 1 ? '' : b}x^2$ 得 $${ans}$。`],
+      steps: [
+        `【第一步 · 识别题型】当 $x \\to 0$ 时，分子 $1-\\cos(${a}x) \\to 0$，分母 $${b === 1 ? '' : b}x^2 \\to 0$，属于 $\\frac{0}{0}$ 型未定式。`,
+        `【第二步 · 等价无穷小替换】把 $${a}x$ 看成整体 $u$，由常用等价无穷小 $1 - \\cos u \\sim \\frac{1}{2}u^2$ 得：$$1 - \\cos(${a}x) \\sim \\frac{1}{2}(${a}x)^2 = ${frac(a * a, 2)}x^2$$`,
+        `【第三步 · 约分求极限】代入原式约去 $x^2$：$$\\lim_{x \\to 0} \\frac{${frac(a * a, 2)}x^2}{${b === 1 ? '' : b}x^2} = ${ans}$$`
+      ],
       pitfall: '系数 $a$ 在平方里面，别忘算 $a^2$！'
     });
   });
@@ -63,7 +67,11 @@
       prompt: `计算极限：$$\\lim_{x \\to 0} \\frac{e^{${a}x} - 1 - ${a}x}{${b === 1 ? '' : b}x^2}$$`,
       options, correctIndex, answerLatex: ans,
       hint: `展开 $e^{${a}x} = 1 + ${a}x + \\frac{1}{2}(${a}x)^2 + o(x^2)$。`,
-      steps: [`分子主部为 $\\frac{${a * a}}{2}x^2$，除以分母 $${b === 1 ? '' : b}x^2$ 得 $${ans}$。`],
+      steps: [
+        `【第一步 · 判型】当 $x \\to 0$ 时分子分母均趋于 $0$（$\\frac{0}{0}$ 型），且分子存在加减抵消，不能直接对 $e^{${a}x}-1$ 单独做等价替换。`,
+        `【第二步 · 泰勒展开】将 $e^u = 1 + u + \\frac{1}{2}u^2 + o(u^2)$ 代入 $u = ${a}x$：$$e^{${a}x} = 1 + ${a}x + \\frac{1}{2}(${a}x)^2 + o(x^2) = 1 + ${a}x + ${frac(a * a, 2)}x^2 + o(x^2)$$`,
+        `【第三步 · 化简求极限】减去 $1 + ${a}x$ 后分子剩 $${frac(a * a, 2)}x^2 + o(x^2)$，除以分母 $${b === 1 ? '' : b}x^2$ 得极限为 $${ans}$。`
+      ],
       pitfall: '用泰勒展开直接取二次项最稳，别漏除 $2!$。'
     });
   });
@@ -79,7 +87,11 @@
       prompt: `计算极限：$$\\lim_{x \\to \\infty} \\left(1 ${s}\\right)^{${b}x}$$`,
       options, correctIndex, answerLatex: ans,
       hint: `指数部分极限 $= \\lim_{x\\to\\infty} (${b}x)\\cdot\\left(\\frac{${a}}{x}\\right) = ${exp}$。`,
-      steps: [`由 $1^\\infty$ 公式直接得 $e^{${a}\\times ${b}} = ${ans}$。`],
+      steps: [
+        `【第一步 · 判型】当 $x \\to \\infty$ 时，底数 $1 ${s} \\to 1$，指数 $${b}x \\to \\infty$，属于 $1^\\infty$ 型未定式。`,
+        `【第二步 · 凑第二重要极限】套用 $\\lim_{u\\to\\infty}\\left(1+\\frac{1}{u}\\right)^u = e$，把指数凑成 $\\frac{x}{${a}}$ 再乘回 $\\frac{${a}\\cdot ${b}x}{x}$：$$\\left(1 ${s}\\right)^{${b}x} = \\left[\\left(1 ${s}\\right)^{\\frac{x}{${a}}}\\right]^{${exp}}$$`,
+        `【第三步 · 得结果】中括号内极限为 $e$，外层指数为常数 $${exp}$，故原极限 $= ${ans}$。`
+      ],
       pitfall: '正负号直接跟随括号内常数。'
     });
   });
@@ -93,7 +105,11 @@
       prompt: `计算极限：$$\\lim_{x \\to +\\infty} \\left(\\sqrt{x^2 + ${a}x} - x\\right)$$`,
       options, correctIndex, answerLatex: ans,
       hint: `分子有理化得 $\\frac{${a}x}{\\sqrt{x^2+${a}x}+x}$。`,
-      steps: [`上下同除以 $x$ 得 $\\frac{${a}}{\\sqrt{1+${a}/x}+1} \\to ${ans}$。`],
+      steps: [
+        `【第一步 · 判型与有理化】当 $x \\to +\\infty$ 时为 $\\infty - \\infty$ 型，分子分母同乘共轭根式 $\\sqrt{x^2+${a}x}+x$：$$\\sqrt{x^2+${a}x}-x = \\frac{(x^2+${a}x)-x^2}{\\sqrt{x^2+${a}x}+x} = \\frac{${a}x}{\\sqrt{x^2+${a}x}+x}$$`,
+        `【第二步 · 同除最高次幂 $x$】因为 $x \\to +\\infty$（$x>0$），$\\frac{\\sqrt{x^2+${a}x}}{x} = \\sqrt{1+\\frac{${a}}{x}}$，故原式化为：$$\\lim_{x\\to+\\infty}\\frac{${a}}{\\sqrt{1+\\frac{${a}}{x}}+1}$$`,
+        `【第三步 · 取极限】当 $x\\to+\\infty$ 时 $\\frac{${a}}{x}\\to 0$，得 $\\frac{${a}}{\\sqrt{1+0}+1} = ${ans}$。`
+      ],
       pitfall: '通用结论：$\\lim_{x\\to+\\infty}(\\sqrt{x^2+ax+b}-x) = \\frac{a}{2}$。'
     });
   });
@@ -107,7 +123,11 @@
       prompt: `计算极限：$$\\lim_{x \\to 0} \\frac{\\ln(1 + ${a}x)}{\\tan ${b}x}$$`,
       options, correctIndex, answerLatex: ans,
       hint: `$\\ln(1+${a}x)\\sim ${a}x$，$\\tan ${b}x\\sim ${b}x$。`,
-      steps: [`原式 $= \\lim_{x\\to 0}\\frac{${a}x}{${b}x} = ${ans}$。`],
+      steps: [
+        `【第一步 · 识别乘除结构】当 $x \\to 0$ 时分子分母均趋于 $0$，且为纯商式，可直接对分子分母使用等价无穷小替换。`,
+        `【第二步 · 等价替换】$\\ln(1+${a}x) \\sim ${a}x$，$\\tan(${b}x) \\sim ${b}x$。`,
+        `【第三步 · 约分】$$\\lim_{x\\to 0}\\frac{${a}x}{${b}x} = ${ans}$$`
+      ],
       pitfall: '分子分母都是乘除结构，可直接等价替换。'
     });
   });
@@ -121,7 +141,11 @@
       prompt: `计算数列极限：$$\\lim_{n \\to \\infty} \\sqrt[n]{${a}^n + ${b}^n}$$`,
       options, correctIndex, answerLatex: ans,
       hint: `放缩在 $${b}$ 与 $${b}\\cdot 2^{1/n}$ 之间。`,
-      steps: [`由夹逼准则，极限等于较大底数 $${ans}$。`],
+      steps: [
+        `【第一步 · 找最大底数放缩】因 $${b} > ${a} > 0$，对和式取下界（丢掉小项 $${a}^n$）与上界（把小项放大成大项 $${b}^n$）：$$\\sqrt[n]{${b}^n} < \\sqrt[n]{${a}^n + ${b}^n} < \\sqrt[n]{${b}^n + ${b}^n}$$`,
+        `【第二步 · 化简左右两侧】左侧 $= ${b}$；右侧 $= \\sqrt[n]{2\\cdot ${b}^n} = ${b}\\cdot 2^{1/n}$。`,
+        `【第三步 · 夹逼准则】因 $\\lim_{n\\to\\infty} 2^{1/n} = 1$，右侧极限也是 $${b}$，由夹逼准则得原极限 $= ${ans}$。`
+      ],
       pitfall: '口诀：正数幂和开 $n$ 次方，极限取最大底数。'
     });
   });
@@ -256,7 +280,11 @@
       prompt: `求不定积分：$$\\int x e^{${a}x} \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `将 $e^{${a}x}dx$ 凑成 $${c1}d(e^{${a}x})$ 后分部积分。`,
-      steps: [`$${c1}x e^{${a}x} - ${c1}\\int e^{${a}x}dx = ${ans}$。`],
+      steps: [
+        `【第一步 · 凑微分变形】把 $e^{${a}x}\\,dx$ 凑成 $${c1}\\,d(e^{${a}x})$，令 $u = x, \\; dv = e^{${a}x}\\,dx$（则 $v = ${c1}e^{${a}x}$）。`,
+        `【第二步 · 套分部积分公式】$\\int u\\,dv = uv - \\int v\\,du$：$$\\int x e^{${a}x}\\,dx = ${c1}x e^{${a}x} - ${c1}\\int e^{${a}x}\\,dx$$`,
+        `【第三步 · 算剩余积分】因为 $\\int e^{${a}x}\\,dx = ${c1}e^{${a}x} + C$，代入整理得：$$${ans}$$`
+      ],
       pitfall: '第二次积分还会除以一次 $a$，所以常数项分母是 $a^2$！'
     });
   });
@@ -437,7 +465,11 @@
       prompt: `求微分方程的通解：$$y'' ${pTerm} ${qTerm} = 0$$`,
       options, correctIndex, answerLatex: ans,
       hint: `特征方程可因式分解，求两个不相等实根 $r_1=${r1}, r_2=${r2}$。`,
-      steps: [`特征根 $r_1 = ${r1}, r_2 = ${r2}$，直接写出通解 $${ans}$。`],
+      steps: [
+        `【第一步 · 写出特征方程】将 $y'', y', y$ 分别对应换成 $r^2, r, 1$，得特征方程：$$r^2 ${p === 0 ? '' : (p > 0 ? `+ ${p}r` : `- ${-p}r`)} ${q > 0 ? `+ ${q}` : `- ${-q}`} = 0$$`,
+        `【第二步 · 求特征根】因式分解得 $(r ${r1 > 0 ? `- ${r1}` : `+ ${-r1}`})(r ${r2 > 0 ? `- ${r2}` : `+ ${-r2}`}) = 0$，解得两个不相等实根 $r_1 = ${r1}, \\; r_2 = ${r2}$。`,
+        `【第三步 · 套相异实根通解公式】$y = C_1 e^{r_1 x} + C_2 e^{r_2 x}$，代入得：$$${ans}$$`
+      ],
       pitfall: '用韦达定理校验：$r_1+r_2 = -p, \\; r_1 r_2 = q$。'
     });
   });
@@ -461,7 +493,11 @@
       prompt: `求微分方程的通解：$$y'' ${pTerm} + ${q}y = 0$$`,
       options, correctIndex, answerLatex: ans,
       hint: `特征方程恰为完全平方 $(r ${r > 0 ? '- ' + r : '+ ' + (-r)})^2 = 0$。`,
-      steps: [`二重特征根 $r_1 = r_2 = ${r}$，故通解为 $${ans}$。`],
+      steps: [
+        `【第一步 · 写出特征方程】$$r^2 ${p > 0 ? `+ ${p}r` : `- ${-p}r`} + ${q} = 0$$`,
+        `【第二步 · 求重根】左边恰为完全平方 $(r ${r > 0 ? `- ${r}` : `+ ${-r}`})^2 = 0$，解得二重实根 $r_1 = r_2 = ${r}$。`,
+        `【第三步 · 套重根通解公式】$y = (C_1 + C_2 x)e^{rx}$，代入得：$$${ans}$$`
+      ],
       pitfall: '重实根通解别忘乘 $x$！'
     });
   });
@@ -490,7 +526,11 @@
       prompt: `求微分方程的通解：$$y'' ${pTerm} + ${q}y = 0$$`,
       options, correctIndex, answerLatex: ans,
       hint: `配方法求特征根 $r = ${a} \\pm ${b === 1 ? '' : b}i$（$\\alpha=${a}, \\beta=${b}$）。`,
-      steps: [`由复根通解公式 $e^{\\alpha x}(C_1\\cos\\beta x + C_2\\sin\\beta x)$ 直接得 $${ans}$。`],
+      steps: [
+        `【第一步 · 写出特征方程并配方】$$r^2 ${p === 0 ? '' : (p > 0 ? `+ ${p}r` : `- ${-p}r`)} + ${q} = (r ${a === 0 ? '' : (a > 0 ? `- ${a}` : `+ ${-a}`)})^2 + ${b * b} = 0$$`,
+        `【第二步 · 读出实部与虚部】解得共轭复根 $r = ${a} \\pm ${b === 1 ? '' : b}i$，即实部 $\\alpha = ${a}$，虚部 $\\beta = ${b}$。`,
+        `【第三步 · 套复根通解公式】代入 $y = e^{\\alpha x}(C_1\\cos\\beta x + C_2\\sin\\beta x)$ 得：$$${ans}$$`
+      ],
       pitfall: '实部 $\\alpha$ 在指数上，虚部 $\\beta$ 在三角函数里。'
     });
   });
@@ -517,7 +557,11 @@
       prompt: `求一阶线性微分方程的通解：$$y' ${aTerm} = ${b}$$`,
       options, correctIndex, answerLatex: ans,
       hint: `齐次通解为 $C ${expStr}$，常数特解为 $y^* = \\frac{${b}}{${a}} = ${ys}$！`,
-      steps: [`非齐次通解 $=$ 齐次通解 $+$ 特解 $= ${ans}$。`],
+      steps: [
+        `【第一步 · 求对应齐次方程通解】先解齐次方程 $y' ${aTerm} = 0$，分离变量积分得齐次通解 $Y = C ${expStr}$。`,
+        `【第二步 · 找常数特解】因为方程右端是常数 $${b}$，设特解 $y^* = k$（导数 $(y^*)' = 0$），代入原方程得 $${a}k = ${b} \\implies y^* = ${ys}$。`,
+        `【第三步 · 叠加得非齐次通解】通解 $=$ 齐次通解 $+$ 特解：$$${ans}$$`
+      ],
       pitfall: '常数右端方程 $y\'+ay=b$ 的特解直接就是 $y^*=b/a$，比背大公式快得多！'
     });
   });

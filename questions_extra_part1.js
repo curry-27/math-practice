@@ -52,12 +52,14 @@
       prompt: '计算极限：$$\\lim_{x \\to \\infty} \\left(\\frac{x + 3}{x - 1}\\right)^x$$',
       options: ['$e^4$', '$e^3$', '$e^2$', '$e^{-4}$'],
       correctIndex: 0, answerLatex: 'e^4',
-      hint: '把底数拆成 $1 + \\frac{4}{x-1}$。',
+      hint: '先识别为 $1^\\infty$ 型未定式，把底数拆成 $1 + \\frac{4}{x-1}$，再凑第二重要极限 $\\lim_{u\\to\\infty}(1+\\frac{1}{u})^u = e$。',
       steps: [
-        '$\\frac{x+3}{x-1} - 1 = \\frac{4}{x-1}$。',
-        '指数极限 $= \\lim_{x\\to\\infty} x \\cdot \\frac{4}{x-1} = 4$，故原极限为 $e^4$。'
+        '【第一步 · 判型】当 $x \\to \\infty$ 时，底数 $\\frac{x+3}{x-1} \\to 1$，指数 $x \\to \\infty$，属于 $1^\\infty$ 型未定式，目标凑第二重要极限 $\\lim_{u\\to\\infty}\\left(1+\\frac{1}{u}\\right)^u = e$。',
+        '【第二步 · 底数凑成 $1+$ 无穷小】将分子配出分母：$$\\frac{x+3}{x-1} = \\frac{(x-1) + 4}{x-1} = 1 + \\frac{4}{x-1}$$',
+        '【第三步 · 指数配出倒数】要让中括号里凑成 $\\left(1+\\frac{4}{x-1}\\right)^{\\frac{x-1}{4}}$，就在指数上先乘 $\\frac{x-1}{4}$ 再乘 $\\frac{4}{x-1}$ 保持不变：$$\\left(1 + \\frac{4}{x-1}\\right)^x = \\left[\\left(1 + \\frac{4}{x-1}\\right)^{\\frac{x-1}{4}}\\right]^{\\frac{4x}{x-1}}$$',
+        '【第四步 · 分别求极限】中括号内极限等于 $e$；外层指数分子分母同除 $x$ 得 $\\lim_{x\\to\\infty}\\frac{4x}{x-1} = \\lim_{x\\to\\infty}\\frac{4}{1-1/x} = 4$，故原极限 $= e^4$。'
       ],
-      pitfall: '分子常数是 $3 - (-1) = 4$，不要错算成 $2$。'
+      pitfall: '熟练后可直接用 $1^\\infty$ 秒杀公式：$\\lim u^v = e^{\\lim v(u-1)}$，其中 $u-1 = \\frac{4}{x-1}$，注意分子是 $3-(-1)=4$ 不是 $2$。'
     },
     {
       id: 'lim-13', category: 'limit', subType: '∞ - ∞ 型通分化简', difficulty: '提高',
