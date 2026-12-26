@@ -58,6 +58,18 @@
         <div class="mini-stat"><span>当前题库</span><strong id="statBankSize">0 题</strong></div>
       </div>
 
+      <!-- 智能薄弱点诊断与定向加题条（零套娃，直达操作） -->
+      <div class="weak-banner" id="weakBanner">
+        <div class="weak-info">
+          <span class="weak-pill">智能诊断</span>
+          <span id="weakSummaryText">做题或收藏错题后，这里会自动识别你的薄弱考点并实时推荐巩固题。</span>
+        </div>
+        <div class="weak-actions">
+          <button class="action-chip" id="btnPracticeWeak" title="按你当前最薄弱的考点抽取同型题练习">攻克薄弱考点</button>
+          <button class="action-chip chip-ai" id="btnAiWeakAdd" title="让 AI 根据你的错题本与薄弱点实时生成 2 道针对性新题并入库">AI 按错题加新题</button>
+        </div>
+      </div>
+
       <!-- 扁平筛选栏（全部直接点选，不套娃） -->
       <div class="control-bar">
         <div class="unit-pills" id="unitPills">
@@ -253,6 +265,7 @@
           <button class="seg-btn" data-list="fav">收藏夹 (<span id="revFavNum">0</span>)</button>
         </div>
         <div class="review-actions">
+          <button class="btn btn-primary" id="btnReviewAiDrill" title="根据你的错题本让 AI 实时生成针对性新题">AI 按错题出巩固题</button>
           <button class="btn btn-primary-soft" id="btnExportMd">导出 Markdown 复习讲义</button>
           <button class="btn btn-ghost" id="btnClearList">清空当前列表</button>
         </div>

@@ -79,9 +79,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{1}{2}',
       hint: '先提取公因式 $\\tan x$，再用 $1 - \\cos x \\sim \\frac{1}{2}x^2$。',
       steps: [
-        '提取 $\\tan x$：$$\\tan x - \\sin x = \\tan x(1 - \\cos x)$$',
-        '当 $x \\to 0$ 时，$\\tan x \\sim x$，$1 - \\cos x \\sim \\frac{1}{2}x^2$。',
-        '原式 $= \\lim_{x \\to 0} \\frac{x \\cdot \\frac{1}{2}x^2}{x^3} = \\frac{1}{2}$。'
+        '【第一步 · 判型与提公因式】当 $x \\to 0$ 时为 $\\frac{0}{0}$ 型，因分子是减法不能直接单项替换，先提取 $\\tan x$：$$\\tan x - \\sin x = \\tan x (1 - \\cos x)$$',
+        '【第二步 · 等价无穷小替换】现在分子已化为乘积，当 $x \\to 0$ 时 $\\tan x \\sim x$，$1 - \\cos x \\sim \\frac{1}{2}x^2$。',
+        '【第三步 · 约分求极限】代入原式：$$\\lim_{x \\to 0} \\frac{x \\cdot \\frac{1}{2}x^2}{x^3} = \\frac{1}{2}$$'
       ],
       pitfall: '加减法中不能直接对单项做等价替换（不能直接写 $x - x = 0$）。'
     },
@@ -92,9 +92,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'e^{-6}',
       hint: '套用 $1^\\infty$ 型公式 $e^{\\lim \\text{指数}\\cdot(\\text{底数}-1)}$。',
       steps: [
-        '判断为 $1^\\infty$ 型未定式。',
-        '计算指数极限：$$\\lim_{x \\to \\infty} 3x \\cdot \\left(-\\frac{2}{x}\\right) = -6$$',
-        '故原极限为 $e^{-6}$。'
+        '【第一步 · 判型】当 $x \\to \\infty$ 时，底数 $1 - \\frac{2}{x} \\to 1$，指数 $3x \\to \\infty$，属于 $1^\\infty$ 型未定式。',
+        '【第二步 · 凑第二重要极限】套用 $\\lim_{u\\to\\infty}(1+\\frac{1}{u})^u = e$，将指数改写为 $-\\frac{x}{2}$ 再乘 $-6$：$$\\left(1 - \\frac{2}{x}\\right)^{3x} = \\left[\\left(1 + \\frac{-2}{x}\\right)^{\\frac{x}{-2}}\\right]^{-6}$$',
+        '【第三步 · 取极限】中括号内极限为 $e$，外层指数为 $-6$，故原极限 $= e^{-6}$。'
       ],
       pitfall: '括号内是减号，切勿漏掉负号。'
     },
@@ -105,9 +105,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{1}{2}',
       hint: '将 $e^x$ 泰勒展开到 $x^2$ 项，或用洛必达法则求导。',
       steps: [
-        '由麦克劳林展开：$e^x = 1 + x + \\frac{1}{2}x^2 + o(x^2)$。',
-        '代入分子得 $\\frac{1}{2}x^2 + o(x^2)$。',
-        '求极限得 $\\frac{1}{2}$。'
+        '【第一步 · 判型】当 $x \\to 0$ 时分子分母均趋于 $0$（$\\frac{0}{0}$ 型），且分母为 $x^2$。',
+        '【第二步 · 麦克劳林展开】将 $e^x$ 展开到 $x^2$ 项：$e^x = 1 + x + \\frac{1}{2}x^2 + o(x^2)$。',
+        '【第三步 · 化简求极限】分子 $e^x - 1 - x = \\frac{1}{2}x^2 + o(x^2)$，除以 $x^2$ 取极限得 $\\frac{1}{2}$。'
       ],
       pitfall: '遇到 $0/0$ 型高阶无穷小相减时，泰勒展开往往比反复洛必达更快更稳。'
     },
@@ -118,8 +118,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '0',
       hint: '$|\\sin(1/x)| \\le 1$ 有界，乘以无穷小 $x^2$。',
       steps: [
-        '当 $x \\to 0$ 时，$x^2 \\to 0$ 是无穷小。',
-        '同时 $|\\sin\\frac{1}{x}| \\le 1$ 有界，乘积仍为无穷小，故极限为 $0$。'
+        '【第一步 · 拆分因子】观察两项：当 $x \\to 0$ 时，$x^2 \\to 0$，是一个无穷小量。',
+        '【第二步 · 判断有界性】对任意 $x \\neq 0$，正弦函数满足 $|\\sin\\frac{1}{x}| \\le 1$，属于有界函数。',
+        '【第三步 · 套用定理】由“无穷小量与有界函数的乘积仍是无穷小量”，直接得原极限 $= 0$。'
       ],
       pitfall: '切忌对此题使用洛必达法则。'
     },
@@ -130,8 +131,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '1',
       hint: '分子有理化，乘以共轭根式 $\\sqrt{x^2+2x}+x$。',
       steps: [
-        '分子有理化：$$\\frac{(x^2+2x)-x^2}{\\sqrt{x^2+2x}+x} = \\frac{2x}{\\sqrt{x^2+2x}+x}$$',
-        '分子分母同除以 $x$（$x>0$）：$$\\frac{2}{\\sqrt{1+2/x}+1} \\to 1$$'
+        '【第一步 · 判型与有理化】属于 $\\infty - \\infty$ 型，分子分母同乘共轭根式 $\\sqrt{x^2+2x}+x$：$$\\frac{(x^2+2x)-x^2}{\\sqrt{x^2+2x}+x} = \\frac{2x}{\\sqrt{x^2+2x}+x}$$',
+        '【第二步 · 同除以 $x$】因 $x \\to +\\infty$（$x>0$），根号内除以 $x^2$：$$\\frac{2}{\\sqrt{1+\\frac{2}{x}}+1}$$',
+        '【第三步 · 取极限】当 $x \\to +\\infty$ 时 $\\frac{2}{x} \\to 0$，得 $\\frac{2}{\\sqrt{1+0}+1} = 1$。'
       ],
       pitfall: '若 $x \\to -\\infty$，提 $x$ 出根号要加负号（$\\sqrt{x^2}=-x$）。'
     },
@@ -142,8 +144,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '0',
       hint: '共 $n$ 项，放缩分母在 $n^2+1$ 与 $n^2+n$ 之间。',
       steps: [
-        '放缩：$$\\frac{n}{n^2+n} \\le S_n \\le \\frac{n}{n^2+1}$$',
-        '两侧极限均为 $0$，由夹逼准则得原极限为 $0$。'
+        '【第一步 · 统计项数并放缩分母】和式 $S_n$ 共有 $n$ 项：将每项分母放大为最大分母 $n^2+n$ 得下界，缩小为最小分母 $n^2+1$ 得上界：$$\\frac{n}{n^2+n} \\le S_n \\le \\frac{n}{n^2+1}$$',
+        '【第二步 · 分别求两端极限】分子分母同除 $n^2$ 得 $\\lim_{n\\to\\infty}\\frac{n}{n^2+n} = 0$，$\\lim_{n\\to\\infty}\\frac{n}{n^2+1} = 0$。',
+        '【第三步 · 夹逼准则收尾】左右两侧极限均为 $0$，由夹逼准则知 $\\lim_{n\\to\\infty} S_n = 0$。'
       ],
       pitfall: '无穷多项求和不能直接逐项取极限相加。'
     },
@@ -154,8 +157,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '0',
       hint: '改写为 $\\frac{\\ln x}{1/x}$ 后使用洛必达法则。',
       steps: [
-        '化为 $\\infty/\\infty$ 型：$$\\lim_{x \\to 0^+} \\frac{\\ln x}{1/x}$$',
-        '洛必达求导：$$\\lim_{x \\to 0^+} \\frac{1/x}{-1/x^2} = \\lim_{x \\to 0^+} (-x) = 0$$'
+        '【第一步 · 转化未定式类型】当 $x\\to 0^+$ 时为 $0\\cdot\\infty$ 型，把 $x$ 放到分母变成 $\\frac{\\infty}{\\infty}$ 型：$$\\lim_{x \\to 0^+} x\\ln x = \\lim_{x \\to 0^+} \\frac{\\ln x}{1/x}$$',
+        '【第二步 · 使用洛必达法则】分子分母同时求导：$$\\lim_{x \\to 0^+} \\frac{1/x}{-1/x^2}$$',
+        '【第三步 · 化简求极限】约分得 $\\lim_{x \\to 0^+} (-x) = 0$。'
       ],
       pitfall: '通常把对数留分子、幂函数下放分母。'
     },
@@ -181,8 +185,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{3}{2}',
       hint: '使用公式 $\\frac{dy}{dx} = \\frac{y\'(t)}{x\'(t)}$。',
       steps: [
-        '分别求导：$x\'(t) = 2t, \\; y\'(t) = 3t^2$。',
-        '$\\frac{dy}{dx} = \\frac{3t^2}{2t} = \\frac{3}{2}t$，代入 $t=1$ 得 $\\frac{3}{2}$。'
+        '【第一步 · 分别对参数 $t$ 求导】$x\'(t) = (t^2+1)\' = 2t$，$y\'(t) = (t^3)\' = 3t^2$。',
+        '【第二步 · 套参数方程求导公式】$$\\frac{dy}{dx} = \\frac{y\'(t)}{x\'(t)} = \\frac{3t^2}{2t} = \\frac{3}{2}t$$',
+        '【第三步 · 代入 $t = 1$】得 $\\left.\\frac{dy}{dx}\\right|_{t=1} = \\frac{3}{2}$。'
       ],
       pitfall: '若求二阶导 $\\frac{d^2y}{dx^2}$，别忘了再除以一次 $x\'(t)$！'
     },
@@ -193,8 +198,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'x = -1',
       hint: '求驻点 $f\'(x)=0$，并用二阶导 $f\'\'(x)$ 符号判断极大还是极小。',
       steps: [
-        '$f\'(x) = 3x^2 - 3 = 0 \\implies x = \\pm 1$。',
-        '$f\'\'(x) = 6x$：在 $x=-1$ 处 $f\'\'(-1)=-6<0$，故 $x=-1$ 为极大值点。'
+        '【第一步 · 求驻点】求一阶导数 $f\'(x) = 3x^2 - 3$，令 $f\'(x)=0$ 得驻点 $x = -1$ 和 $x = 1$（均在 $[-2,2]$ 内）。',
+        '【第二步 · 用二阶导数判定极值类型】求二阶导 $f\'\'(x) = 6x$。',
+        '【第三步 · 代入判断】在 $x = -1$ 处 $f\'\'(-1) = -6 < 0$（极大值点）；在 $x = 1$ 处 $f\'\'(1) = 6 > 0$（极小值点），故极大值点为 $x = -1$。'
       ],
       pitfall: '注意区分“极大值点”（$x$ 值）与“极大值”（$f(x)$ 值）。'
     },
@@ -207,8 +213,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{1}{2}(\\ln x)^2 + C',
       hint: '$\\frac{1}{x}dx = d(\\ln x)$，直接凑微分。',
       steps: [
-        '$\\int \\frac{\\ln x}{x}dx = \\int \\ln x\\,d(\\ln x)$。',
-        '按幂函数积分得 $\\frac{1}{2}(\\ln x)^2 + C$。'
+        '【第一步 · 识别凑微分信号】注意到 $(\\ln x)\' = \\frac{1}{x}$，因此 $\\frac{1}{x}\\,dx = d(\\ln x)$。',
+        '【第二步 · 换元变形】令 $u = \\ln x$，原积分化为幂函数积分：$$\\int \\frac{\\ln x}{x}\\,dx = \\int \\ln x\\,d(\\ln x) = \\int u\\,du$$',
+        '【第三步 · 积分并回代】得 $\\frac{1}{2}u^2 + C = \\frac{1}{2}(\\ln x)^2 + C$。'
       ],
       pitfall: '不定积分务必加上 $+C$。'
     },
@@ -219,7 +226,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '(x - 1)e^x + C',
       hint: '令 $u=x, dv=e^x dx=d(e^x)$。',
       steps: [
-        '$\\int x\\,d(e^x) = xe^x - \\int e^x dx = (x-1)e^x + C$。'
+        '【第一步 · 选定 $u$ 和 $dv$】按“反、对、幂、指、三”口诀，把 $e^x\\,dx$ 凑进微分号，设 $u = x, \\; dv = e^x\\,dx = d(e^x)$（则 $v = e^x$）。',
+        '【第二步 · 套分部积分公式】$\\int u\\,dv = uv - \\int v\\,du$：$$\\int x\\,d(e^x) = x e^x - \\int e^x\\,dx$$',
+        '【第三步 · 计算剩余积分】$= x e^x - e^x + C = (x - 1)e^x + C$。'
       ],
       pitfall: '分部积分中间是减号。'
     },
@@ -230,7 +239,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'x\\ln x - x + C',
       hint: '令 $u = \\ln x, dv = dx$。',
       steps: [
-        '$\\int \\ln x\\,dx = x\\ln x - \\int x\\cdot\\frac{1}{x}dx = x\\ln x - x + C$。'
+        '【第一步 · 选定 $u$ 和 $dv$】令 $u = \\ln x, \\; dv = dx$（则 $du = \\frac{1}{x}dx, \\; v = x$）。',
+        '【第二步 · 套分部积分公式】$$\\int \\ln x\\,dx = x\\ln x - \\int x\\cdot\\frac{1}{x}\\,dx$$',
+        '【第三步 · 化简积分】约去 $x$ 得 $x\\ln x - \\int 1\\,dx = x\\ln x - x + C$。'
       ],
       pitfall: '同济教材必背结论，建议直接熟记。'
     },
@@ -241,7 +252,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{1}{2}x + \\frac{1}{4}\\sin 2x + C',
       hint: '使用降幂公式 $\\cos^2 x = \\frac{1+\\cos 2x}{2}$。',
       steps: [
-        '$\\int \\frac{1+\\cos 2x}{2}dx = \\frac{1}{2}x + \\frac{1}{4}\\sin 2x + C$。'
+        '【第一步 · 倍角降幂】套用降幂公式 $\\cos^2 x = \\frac{1 + \\cos 2x}{2}$，把二次降为一次：$$\\int \\cos^2 x\\,dx = \\frac{1}{2}\\int (1 + \\cos 2x)\\,dx$$',
+        '【第二步 · 拆项并凑微分】$= \\frac{1}{2}\\int 1\\,dx + \\frac{1}{2}\\cdot\\frac{1}{2}\\int \\cos(2x)\\,d(2x)$。',
+        '【第三步 · 写出结果】$= \\frac{1}{2}x + \\frac{1}{4}\\sin 2x + C$。'
       ],
       pitfall: '对 $\\cos 2x$ 积分需再乘 $\\frac{1}{2}$，故系数为 $\\frac{1}{4}$。'
     },
@@ -264,8 +277,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '2\\sqrt{x} - 2\\ln(1 + \\sqrt{x}) + C',
       hint: '令 $t = \\sqrt{x}$，则 $dx = 2t\\,dt$。',
       steps: [
-        '令 $t = \\sqrt{x}$，原式 $= \\int \\frac{2t}{1+t}dt = 2\\int(1 - \\frac{1}{1+t})dt$。',
-        '积分并回代得 $2\\sqrt{x} - 2\\ln(1+\\sqrt{x}) + C$。'
+        '【第一步 · 根式代换】令 $t = \\sqrt{x} \\ge 0$，两边平方得 $x = t^2$，求微分为 $dx = 2t\\,dt$。',
+        '【第二步 · 拆假分式积分】代入原式：$$\\int \\frac{2t}{1+t}\\,dt = 2\\int \\frac{(1+t)-1}{1+t}\\,dt = 2\\int\\left(1 - \\frac{1}{1+t}\\right)dt = 2t - 2\\ln(1+t) + C$$',
+        '【第三步 · 回代原变量】将 $t = \\sqrt{x}$ 代回得 $2\\sqrt{x} - 2\\ln(1+\\sqrt{x}) + C$。'
       ],
       pitfall: '切记将 $t$ 回代为 $\\sqrt{x}$。'
     },
@@ -278,7 +292,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '2',
       hint: '$x^3\\cos x$ 为奇函数，$3x^2$ 为偶函数。',
       steps: [
-        '奇函数在 $[-1,1]$ 积分为 $0$；偶函数为 $2\\int_0^1 3x^2 dx = 2[x^3]_0^1 = 2$。'
+        '【第一步 · 判断区间与奇偶性】积分区间 $[-1, 1]$ 关于原点对称；$x^3\\cos x$ 满足 $(-x)^3\\cos(-x) = -x^3\\cos x$ 为奇函数，积分为 $0$。',
+        '【第二步 · 简化偶函数】$3x^2$ 为偶函数，故原积分 $= 2\\int_0^1 3x^2\\,dx$。',
+        '【第三步 · 算定积分】$= 2\\left[x^3\\right]_0^1 = 2(1 - 0) = 2$。'
       ],
       pitfall: '对称区间优先判断奇偶性。'
     },
@@ -289,7 +305,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{\\pi}{4}',
       hint: '原函数为 $\\arctan x$。',
       steps: [
-        '$[\\arctan x]_0^1 = \\frac{\\pi}{4} - 0 = \\frac{\\pi}{4}$。'
+        '【第一步 · 找原函数】由基本积分表知 $\\int \\frac{1}{1+x^2}\\,dx = \\arctan x + C$。',
+        '【第二步 · 牛顿-莱布尼茨公式】代入上限 $1$ 和下限 $0$：$$\\left[\\arctan x\\right]_0^1 = \\arctan 1 - \\arctan 0$$',
+        '【第三步 · 计算三角值】因 $\\arctan 1 = \\frac{\\pi}{4}, \\; \\arctan 0 = 0$，得结果 $\\frac{\\pi}{4}$。'
       ],
       pitfall: '熟记 $\\arctan 1 = \\frac{\\pi}{4}$。'
     },
@@ -300,7 +318,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '2x\\sin(x^2)',
       hint: '复合求导别忘乘上限导数 $(x^2)\' = 2x$。',
       steps: [
-        '$F\'(x) = \\sin(x^2) \\cdot (x^2)\' = 2x\\sin(x^2)$。'
+        '【第一步 · 套变上限求导公式】对 $F(x) = \\int_a^{\\varphi(x)} f(t)\\,dt$，有 $F\'(x) = f(\\varphi(x))\\cdot\\varphi\'(x)$。',
+        '【第二步 · 代入上限并求上限导数】将 $t$ 换成 $x^2$ 得 $\\sin(x^2)$；上限导数为 $(x^2)\' = 2x$。',
+        '【第三步 · 相乘得结果】$F\'(x) = \\sin(x^2)\\cdot 2x = 2x\\sin(x^2)$。'
       ],
       pitfall: '最易漏乘上限的导数 $\\varphi\'(x)$。'
     },
@@ -311,7 +331,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{e - 1}{2}',
       hint: '令 $u = x^2$，换元同时换上下限。',
       steps: [
-        '令 $u=x^2$，得 $\\frac{1}{2}\\int_0^1 e^u du = \\frac{e-1}{2}$。'
+        '【第一步 · 换元并算微分】令 $u = x^2$，则 $du = 2x\\,dx \\implies x\\,dx = \\frac{1}{2}du$。',
+        '【第二步 · 换元必换限】当 $x=0$ 时 $u=0$；当 $x=1$ 时 $u=1$，原积分化为 $\\frac{1}{2}\\int_0^1 e^u\\,du$。',
+        '【第三步 · 求值】$= \\frac{1}{2}\\left[e^u\\right]_0^1 = \\frac{1}{2}(e^1 - e^0) = \\frac{e - 1}{2}$。'
       ],
       pitfall: '$e^0 = 1$ 不要算成 $0$。'
     },
@@ -322,7 +344,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{1}{2}',
       hint: '原函数为 $-\\frac{1}{2}e^{-2x}$，取上限 $b\\to+\\infty$。',
       steps: [
-        '$\\lim_{b\\to+\\infty}[-\\frac{1}{2}e^{-2x}]_0^b = 0 - (-\\frac{1}{2}) = \\frac{1}{2}$。'
+        '【第一步 · 化为定积分极限】$\\int_0^{+\\infty} e^{-2x}\\,dx = \\lim_{b\\to+\\infty}\\int_0^b e^{-2x}\\,dx$。',
+        '【第二步 · 求原函数代上下限】原函数为 $-\\frac{1}{2}e^{-2x}$，代入得 $\\lim_{b\\to+\\infty}\\left(-\\frac{1}{2}e^{-2b} - (-\\frac{1}{2}e^0)\\right)$。',
+        '【第三步 · 取极限】因 $e^{-2b} \\to 0, \\; e^0 = 1$，得结果 $\\frac{1}{2}$。'
       ],
       pitfall: '注意负号抵消。'
     },
@@ -333,7 +357,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: '\\frac{1}{6}',
       hint: '交点 $x=0,1$，在 $[0,1]$ 上 $x \\ge x^2$。',
       steps: [
-        '$S = \\int_0^1 (x - x^2)dx = \\frac{1}{2} - \\frac{1}{3} = \\frac{1}{6}$。'
+        '【第一步 · 求交点定区间】联立 $x^2 = x \\implies x(x-1)=0$，得交点 $x=0$ 与 $x=1$。',
+        '【第二步 · 判上下列积分】在 $[0, 1]$ 上 $x \\ge x^2$（直线在上方），故 $S = \\int_0^1 (x - x^2)\\,dx$。',
+        '【第三步 · 计算定积分】$= \\left[\\frac{1}{2}x^2 - \\frac{1}{3}x^3\\right]_0^1 = \\frac{1}{2} - \\frac{1}{3} = \\frac{1}{6}$。'
       ],
       pitfall: '面积必须是上曲线减下曲线。'
     },
@@ -346,7 +372,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'y = C e^{x^2}',
       hint: '分离变量 $\\frac{dy}{y} = 2x\\,dx$，两边积分。',
       steps: [
-        '$\\ln|y| = x^2 + C_1 \\implies y = Ce^{x^2}$。'
+        '【第一步 · 分离变量】当 $y \\neq 0$ 时，把含 $y$ 的移到左边、含 $x$ 的移到右边：$$\\frac{1}{y}\\,dy = 2x\\,dx$$',
+        '【第二步 · 两边同时积分】$$\\ln|y| = x^2 + C_1$$',
+        '【第三步 · 去对数与绝对值】两边取指数得 $y = \\pm e^{C_1}e^{x^2}$，令任意常数 $C = \\pm e^{C_1}$（并包含 $y=0$ 对应 $C=0$），得通解 $y = Ce^{x^2}$。'
       ],
       pitfall: '常数 $C$ 是乘在 $e^{x^2}$ 前面的，不是加在后面。'
     },
@@ -357,8 +385,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'e^{-y/x} = -\\ln|x| + C',
       hint: '令 $u = y/x$，则 $y\' = u + xu\'$。',
       steps: [
-        '化为 $u + xu\' = u + e^u \\implies e^{-u}du = \\frac{dx}{x}$。',
-        '积分得 $-e^{-u} = \\ln|x| + C_1 \\implies e^{-y/x} = -\\ln|x| + C$。'
+        '【第一步 · 化为齐次标准形】两边同除以 $x$ 得 $\\frac{dy}{dx} = \\frac{y}{x} + e^{y/x}$。',
+        '【第二步 · 变量代换降为可分离】令 $u = \\frac{y}{x}$（即 $y = ux$），求导得 $\\frac{dy}{dx} = u + x\\frac{du}{dx}$；代入原方程消去 $u$ 得 $x\\frac{du}{dx} = e^u$。',
+        '【第三步 · 分离变量并积分回代】$e^{-u}\\,du = \\frac{1}{x}\\,dx$，两边积分得 $-e^{-u} = \\ln|x| + C_1$，整理并回代 $u=\\frac{y}{x}$ 得 $e^{-y/x} = -\\ln|x| + C$。'
       ],
       pitfall: '对 $e^{-u}$ 积分有负号。'
     },
@@ -369,8 +398,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'y = \\frac{x}{2} + \\frac{C}{x}',
       hint: '套用一阶线性公式，或直接观察 $(xy)\' = x$。',
       steps: [
-        '两边乘以 $x$ 得 $(xy)\' = x$。',
-        '两边积分：$xy = \\frac{1}{2}x^2 + C \\implies y = \\frac{x}{2} + \\frac{C}{x}$。'
+        '【第一步 · 识别一阶线性方程】$P(x) = \\frac{1}{x}, \\; Q(x) = 1$，积分因子 $e^{\\int \\frac{1}{x}dx} = x$（$x>0$）。',
+        '【第二步 · 两边同乘积分因子 $x$】方程变为 $x y\' + y = x$，左边恰好是乘积求导 $(xy)\'$，即 $(xy)\' = x$。',
+        '【第三步 · 积分并解出 $y$】两边对 $x$ 积分得 $xy = \\frac{1}{2}x^2 + C$，两边同除 $x$ 得 $y = \\frac{x}{2} + \\frac{C}{x}$。'
       ],
       pitfall: '不要把 $\\frac{C}{x}$ 漏除 $x$ 写成 $+C$。'
     },
@@ -381,8 +411,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'z = y^{-1},\\; z\' - z = -e^x',
       hint: '两边除以 $y^2$，令 $z = y^{1-2} = y^{-1}$。',
       steps: [
-        '$y^{-2}y\' + y^{-1} = e^x$，令 $z=y^{-1}$ 则 $z\'=-y^{-2}y\'$。',
-        '代入得 $-z\' + z = e^x \\implies z\' - z = -e^x$。'
+        '【第一步 · 识别伯努利方程】方程 $y\' + y = y^2 e^x$ 属于 $y\'+P(x)y = Q(x)y^n$（这里 $n=2$），两边先同除以 $y^2$ 得：$$y^{-2}y\' + y^{-1} = e^x$$',
+        '【第二步 · 作代换求导】令 $z = y^{1-n} = y^{-1}$，对 $x$ 求导得 $z\' = -y^{-2}y\' \\implies y^{-2}y\' = -z\'$。',
+        '【第三步 · 代入化为一阶线性方程】得 $-z\' + z = e^x$，两边同乘 $-1$ 整理为标准形 $z\' - z = -e^x$。'
       ],
       pitfall: '求导 $(y^{-1})\' = -y^{-2}y\'$ 别漏负号。'
     },
@@ -393,7 +424,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'y = C_1 x^2 + C_2',
       hint: '不显含 $y$，令 $p = y\'$ 降阶。',
       steps: [
-        '$\\frac{dp}{p} = \\frac{dx}{x} \\implies p = Cx$，再积分得 $y = C_1 x^2 + C_2$。'
+        '【第一步 · 识别“缺 $y$”型并降阶】方程不显含未知函数 $y$，令 $p = y\'$，则 $y\'\' = \\frac{dp}{dx}$，方程降为一阶：$$\\frac{dp}{dx} = \\frac{p}{x}$$',
+        '【第二步 · 分离变量求 $p$】$\\frac{dp}{p} = \\frac{dx}{x}$，两边积分得 $\\ln|p| = \\ln x + C_0 \\implies p = C x$（即 $y\' = Cx$）。',
+        '【第三步 · 再积分一次求 $y$】$y = \\int Cx\\,dx = \\frac{C}{2}x^2 + C_2$，记 $C_1 = \\frac{C}{2}$，得通解 $y = C_1 x^2 + C_2$。'
       ],
       pitfall: '二阶方程通解含两个独立常数 $C_1, C_2$。'
     },
@@ -404,7 +437,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'y = C_1 e^{x} + C_2 e^{2x}',
       hint: '特征方程 $(r-1)(r-2)=0$。',
       steps: [
-        '特征根 $r_1=1, r_2=2$，故 $y = C_1 e^x + C_2 e^{2x}$。'
+        '【第一步 · 写出特征方程】$r^2 - 3r + 2 = 0$。',
+        '【第二步 · 因式分解求根】$(r - 1)(r - 2) = 0$，解得相异实根 $r_1 = 1, \\; r_2 = 2$。',
+        '【第三步 · 套相异实根通解公式】$y = C_1 e^{r_1 x} + C_2 e^{r_2 x} = C_1 e^x + C_2 e^{2x}$。'
       ],
       pitfall: '注意特征根正负号。'
     },
@@ -415,7 +450,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'y = (C_1 + C_2 x)e^{2x}',
       hint: '特征方程 $(r-2)^2=0$ 有二重根。',
       steps: [
-        '二重实根 $r_1=r_2=2$，通解为 $y = (C_1 + C_2 x)e^{2x}$。'
+        '【第一步 · 写出特征方程】$r^2 - 4r + 4 = 0$。',
+        '【第二步 · 求重根】配方为 $(r - 2)^2 = 0$，得二重实根 $r_1 = r_2 = 2$。',
+        '【第三步 · 套重根通解公式】$y = (C_1 + C_2 x)e^{2x}$。'
       ],
       pitfall: '重根必须乘 $x$。'
     },
@@ -426,7 +463,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'y = e^x(C_1 \\cos 2x + C_2 \\sin 2x)',
       hint: '特征根 $r = 1 \\pm 2i$。',
       steps: [
-        '实部 $\\alpha=1$，虚部 $\\beta=2$，通解为 $e^x(C_1\\cos 2x + C_2\\sin 2x)$。'
+        '【第一步 · 写出特征方程并配方】$r^2 - 2r + 5 = (r - 1)^2 + 4 = 0$。',
+        '【第二步 · 求出共轭复根】$r = 1 \\pm 2i$，读出实部 $\\alpha = 1$、虚部 $\\beta = 2$。',
+        '【第三步 · 套复根通解公式】代入 $e^{\\alpha x}(C_1\\cos\\beta x + C_2\\sin\\beta x)$ 得 $y = e^x(C_1\\cos 2x + C_2\\sin 2x)$。'
       ],
       pitfall: '不要把实部和虚部位置写反。'
     },
@@ -437,7 +476,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'y^* = x(ax + b)e^x',
       hint: '$\\lambda=1$ 是特征方程的单根，故 $k=1$。',
       steps: [
-        '特征根 $r_1=1, r_2=2$，$\\lambda=1$ 为单根（$k=1$），设 $y^* = x(ax+b)e^x$。'
+        '【第一步 · 求对应齐次方程特征根】特征方程 $r^2 - 3r + 2 = 0$ 的根为 $r_1 = 1, \\; r_2 = 2$。',
+        '【第二步 · 确定 $x^k$ 的重数 $k$】右端项 $x e^x$ 中指数系数 $\\lambda = 1$，恰为特征方程的单根，故重数 $k = 1$。',
+        '【第三步 · 设全多项式】因右端多项式 $x$ 为一次，需设全 $ax + b$，综合得特解形式 $y^* = x(ax + b)e^x$。'
       ],
       pitfall: '多项式系数要设全 $ax+b$，不能只设 $ax$。'
     },
@@ -448,7 +489,9 @@ window.MathBank = (function () {
       correctIndex: 0, answerLatex: 'y^* = e^x',
       hint: '设 $y^* = Ae^x$ 代入原方程。',
       steps: [
-        '代入得 $Ae^x + Ae^x = 2e^x \\implies A = 1$，故 $y^* = e^x$。'
+        '【第一步 · 确定特解形式】齐次特征方程 $r^2 + 1 = 0$ 的根为 $r = \\pm i$，右端 $\\lambda = 1$ 不是特征根（$k=0$），故设 $y^* = A e^x$。',
+        '【第二步 · 求导并代入原方程】$(y^*)\' = A e^x, \\; (y^*)\'\' = A e^x$，代入得 $A e^x + A e^x = 2e^x$。',
+        '【第三步 · 解待定系数】对比两边系数得 $2A = 2 \\implies A = 1$，故一个特解为 $y^* = e^x$。'
       ],
       pitfall: '算出待定系数后可口算代回检验。'
     },
@@ -642,7 +685,11 @@ window.MathBank = (function () {
           prompt: `计算极限：$$\\lim_{x \\to 0} \\frac{\\sin ${a}x}{${b}x}$$`,
           options, correctIndex, answerLatex: ans,
           hint: `等价无穷小 $\\sin(${a}x) \\sim ${a}x$。`,
-          steps: [`$\\lim_{x \\to 0} \\frac{\\sin ${a}x}{${b}x} = \\lim_{x \\to 0} \\frac{${a}x}{${b}x} = ${ans}$`],
+          steps: [
+            `【第一步 · 判型】当 $x \\to 0$ 时，分子 $\\sin(${a}x) \\to 0$、分母 $${b}x \\to 0$，属于 $\\frac{0}{0}$ 型商式。`,
+            `【第二步 · 等价无穷小替换】把 $${a}x$ 看作整体，当 $x \\to 0$ 时 $\\sin(${a}x) \\sim ${a}x$。`,
+            `【第三步 · 约分求极限】$$\\lim_{x \\to 0} \\frac{\\sin ${a}x}{${b}x} = \\lim_{x \\to 0} \\frac{${a}x}{${b}x} = ${ans}$$`
+          ],
           pitfall: '注意分子分母系数不要颠倒。'
         };
       },
@@ -658,7 +705,11 @@ window.MathBank = (function () {
           prompt: `计算极限：$$\\lim_{x \\to \\infty} \\left(1 ${signStr}\\right)^{${b}x}$$`,
           options, correctIndex, answerLatex: ans,
           hint: `指数部分 $= \\lim_{x\\to\\infty} (${b}x)\\cdot\\frac{${a}}{x}$。`,
-          steps: [`指数极限为 $${a}\\times ${b} = ${exp}$，故原极限为 $${ans}$。`],
+          steps: [
+            `【第一步 · 判型】当 $x \\to \\infty$ 时底数趋于 $1$、指数趋于 $\\infty$，属于 $1^\\infty$ 型未定式。`,
+            `【第二步 · 凑第二重要极限】将指数配成底数无穷小的倒数 $\\frac{x}{${a}}$ 再乘回 $${exp}$：$$\\left(1 ${signStr}\\right)^{${b}x} = \\left[\\left(1 ${signStr}\\right)^{\\frac{x}{${a}}}\\right]^{${exp}}$$`,
+            `【第三步 · 取极限】中括号内极限为 $e$，外层指数为 $${exp}$，故原极限 $= ${ans}$。`
+          ],
           pitfall: '留意正负号。'
         };
       }
@@ -676,7 +727,11 @@ window.MathBank = (function () {
           prompt: `求导数：设 $f(x) = e^{${a}x} + ${b}x^2$，求 $f'(x)$：`,
           options, correctIndex, answerLatex: ans,
           hint: '复合函数 $(e^{ax})\' = a e^{ax}$。',
-          steps: [`逐项求导得 $f'(x) = ${ans}$。`],
+          steps: [
+            `【第一步 · 拆项分别求导】按和差求导法则 $(u + v)' = u' + v'$，分别对 $e^{${a}x}$ 和 $${b}x^2$ 求导。`,
+            `【第二步 · 链式法则与幂函数求导】$(e^{${a}x})' = e^{${a}x}\\cdot(${a}x)' = ${a}e^{${a}x}$；$(${b}x^2)' = ${2 * b}x$。`,
+            `【第三步 · 合并结果】$f'(x) = ${ans}$。`
+          ],
           pitfall: '别把求导（乘 $a$）和积分（除 $a$）搞混。'
         };
       }
@@ -693,7 +748,11 @@ window.MathBank = (function () {
           prompt: `求不定积分：$$\\int e^{${a}x} \\, dx$$`,
           options, correctIndex, answerLatex: ans,
           hint: `凑微分 $dx = ${coef}d(${a}x)$。`,
-          steps: [`$\\int e^{${a}x}dx = ${coef}e^{${a}x} + C$`],
+          steps: [
+            `【第一步 · 线性凑微分】令 $u = ${a}x$，则 $du = ${a}\\,dx \\implies dx = ${coef}\\,du$。`,
+            `【第二步 · 套指数积分公式】$$\\int e^{${a}x}\\,dx = ${coef}\\int e^u\\,du = ${coef}e^u + C$$`,
+            `【第三步 · 回代原变量】将 $u = ${a}x$ 代回得 $${ans}$。`
+          ],
           pitfall: '凑微分是除以系数 $a$。'
         };
       },
@@ -712,7 +771,11 @@ window.MathBank = (function () {
           prompt: `求不定积分：$$\\int ${xPow} \\ln x \\, dx$$`,
           options, correctIndex, answerLatex: ans,
           hint: `令 $u=\\ln x, dv=${xPow}dx$。`,
-          steps: [`分部积分得 $${ans}$。`],
+          steps: [
+            `【第一步 · 选定分部对象】按“反、对、幂、指、三”口诀，把 $${xPow}\\,dx$ 凑成 $d\\left(\\frac{1}{${m}}x^{${m}}\\right)$，令 $u = \\ln x, \\; v = \\frac{1}{${m}}x^{${m}}$。`,
+            `【第二步 · 套分部积分公式】$$\\frac{1}{${m}}x^{${m}}\\ln x - \\frac{1}{${m}}\\int x^{${m}}\\cdot\\frac{1}{x}\\,dx = \\frac{1}{${m}}x^{${m}}\\ln x - \\frac{1}{${m}}\\int ${xPow}\\,dx$$`,
+            `【第三步 · 计算剩余积分】对 $${xPow}$ 再积一次分得 $\\frac{1}{${m}}x^{${m}}$，合并系数得：$$${ans}$$`
+          ],
           pitfall: '后项分母是 $(n+1)^2$。'
         };
       }
@@ -729,7 +792,11 @@ window.MathBank = (function () {
           prompt: `计算定积分：$$\\int_{0}^{${a}} (${k}x^2 + ${m}) \\, dx$$`,
           options, correctIndex, answerLatex: ans,
           hint: `原函数为 $${k / 3}x^3 + ${m}x$。`,
-          steps: [`$[${k / 3}x^3 + ${m}x]_0^{${a}} = ${val}$`],
+          steps: [
+            `【第一步 · 逐项求原函数】$\\int (${k}x^2 + ${m})\\,dx = ${k / 3 === 1 ? '' : k / 3}x^3 + ${m}x + C$。`,
+            `【第二步 · 套牛顿-莱布尼茨公式】代入上限 $${a}$ 和下限 $0$：$$\\left[${k / 3 === 1 ? '' : k / 3}x^3 + ${m}x\\right]_0^{${a}} = \\left(${k / 3}\\times ${a}^3 + ${m}\\times ${a}\\right) - 0$$`,
+            `【第三步 · 算出数值】计算得最终结果 $${val}$。`
+          ],
           pitfall: '仔细核算三次方计算。'
         };
       }
@@ -756,7 +823,11 @@ window.MathBank = (function () {
           prompt: `求微分方程的通解：$$y'' ${pTerm} ${qTerm} = 0$$`,
           options, correctIndex, answerLatex: ans,
           hint: '求特征方程的两个实根。',
-          steps: [`特征根为 $r_1=${r1}, r_2=${r2}$，通解为 $${ans}$。`],
+          steps: [
+            `【第一步 · 写出特征方程】$r^2 ${p === 0 ? '' : (p > 0 ? `+ ${p}r` : `- ${-p}r`)} ${q > 0 ? `+ ${q}` : `- ${-q}`} = 0$。`,
+            `【第二步 · 求特征根】因式分解得 $(r ${r1 > 0 ? `- ${r1}` : `+ ${-r1}`})(r ${r2 > 0 ? `- ${r2}` : `+ ${-r2}`}) = 0$，得相异实根 $r_1 = ${r1}, \\; r_2 = ${r2}$。`,
+            `【第三步 · 套通解公式】代入 $y = C_1 e^{r_1 x} + C_2 e^{r_2 x}$ 得：$$${ans}$$`
+          ],
           pitfall: '用韦达定理校验两根和与积。'
         };
       },
@@ -777,7 +848,11 @@ window.MathBank = (function () {
           prompt: `求微分方程的通解：$$y'' ${pStr} + ${q}y = 0$$`,
           options, correctIndex, answerLatex: ans,
           hint: '特征方程有二重实根。',
-          steps: [`二重实根 $r_1=r_2=${r}$，通解为 $${ans}$。`],
+          steps: [
+            `【第一步 · 写出特征方程】$r^2 ${p > 0 ? `+ ${p}r` : `- ${-p}r`} + ${q} = 0$。`,
+            `【第二步 · 求重根】配方为 $(r ${r > 0 ? `- ${r}` : `+ ${-r}`})^2 = 0$，解得二重实根 $r_1 = r_2 = ${r}$。`,
+            `【第三步 · 套重根通解公式】代入 $y = (C_1 + C_2 x)e^{rx}$ 得：$$${ans}$$`
+          ],
           pitfall: '重根必须乘 $x$。'
         };
       }

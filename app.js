@@ -17,6 +17,7 @@
     wrongBank: [],
     favBank: [],
     notes: {},
+    weakMap: {},
     onlineBank: {
       version: window.MathBank.BANK_VERSION,
       lastSync: '',
@@ -45,6 +46,7 @@
       if (Array.isArray(saved.wrongBank)) state.wrongBank = saved.wrongBank;
       if (Array.isArray(saved.favBank)) state.favBank = saved.favBank;
       if (saved.notes) state.notes = saved.notes;
+      if (saved.weakMap && typeof saved.weakMap === 'object') state.weakMap = saved.weakMap;
     } catch (_) {}
 
     try {
@@ -71,7 +73,8 @@
         stats: state.stats,
         wrongBank: state.wrongBank,
         favBank: state.favBank,
-        notes: state.notes
+        notes: state.notes,
+        weakMap: state.weakMap
       })
     );
     updateCounters();
@@ -117,6 +120,161 @@
     $('syncTotal').textContent = `${poolSize} 题（其中联网新增 ${state.onlineBank.questions.length} 题）`;
     $('syncLastTime').textContent = state.onlineBank.lastSync || '尚未同步';
     $('bankMetaInfo').textContent = `题库 ${poolSize} 题 · 版本 ${state.onlineBank.version}`;
+    updateWeakBanner();
+  }
+
+  // ==================== 智能薄弱点追踪与富文本数学渲染 ====================
+  function recordTopicResult(q, isCorrect) {
+    if (!q || !q.category) return;
+    const sub = String(q.subType || '基础题型').replace(/（随机.*?）|（联网新题）/g, '').trim() || '核心题型';
+    const key = `${q.category}||${sub}`;
+    const cur = state.weakMap[key] || { category: q.category, subType: sub, total: 0, wrong: 0, lastAt: 0 };
+    cur.total += 1;
+    if (!isCorrect) cur.wrong += 1;
+    cur.lastAt = Date.now();
+    state.weakMap[key] = cur;
+  }
+
+  function getTopWeakTopics(limit = 3) {
+    const scoreMap = new Map();
+    Object.values(state.weakMap || {}).forEach(item => {
+      if (item.wrong > 0) {
+        const key = `${item.category}||${item.subType}`;
+        scoreMap.set(key, { ...item, score: item.wrong * 3 + (item.wrong / Math.max(1, item.total)) * 2 });
+      }
+    });
+    // 同时把错题本里已有的错题纳入薄弱点统计（确保升级后立刻生效）
+    (state.wrongBank || []).forEach(q => {
+      const sub = String(q.subType || '核心题型').replace(/（随机.*?）|（联网新题）/g, '').trim() || '核心题型';
+      const key = `${q.category}||${sub}`;
+      const existing = scoreMap.get(key) || { category: q.category, subType: sub, total: 1, wrong: 0, score: 0 };
+      existing.wrong = Math.max(existing.wrong, 1);
+      existing.score += 2.5;
+      scoreMap.set(key, existing);
+    });
+    return Array.from(scoreMap.values())
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit);
+  }
+
+  function updateWeakBanner() {
+    const textEl = $('weakSummaryText');
+    if (!textEl) return;
+    const tops = getTopWeakTopics(3);
+    if (tops.length === 0) {
+      textEl.textContent = '做题或把不会的题加入错题本后，这里会自动识别薄弱考点，支持一键定向出巩固题。';
+      return;
+    }
+    const labels = tops.map(t => {
+      const catName = window.MathBank.CATEGORIES[t.category]?.short || '高数';
+      return `【${catName}】${t.subType}`;
+    });
+    textEl.textContent = `当前重点薄弱：${labels.join('、')}`;
+  }
+
+  function practiceWeakTopic() {
+    const tops = getTopWeakTopics(3);
+    if (tops.length === 0) {
+      alert('你还没有错题记录，先刷几道题或把不会的题点「+ 错题本」再来攻克吧！');
+      return;
+    }
+    const target = tops[0];
+    const pool = getAllStaticPool();
+    const curId = state.currentQ?.id;
+    // 优先匹配相同细分考点、且不是当前刚做过的题
+    let candidates = pool.filter(
+      q => q.id !== curId && q.category === target.category && String(q.subType || '').includes(target.subType.slice(0, 4))
+    );
+    if (candidates.length === 0) {
+      candidates = pool.filter(q => q.id !== curId && q.category === target.category);
+    }
+    switchView('practice');
+    if (candidates.length > 0) {
+      const fresh = candidates.filter(q => !state.recentIds.includes(q.id));
+      const pickList = fresh.length ? fresh : candidates;
+      loadQuestion(pickList[Math.floor(Math.random() * pickList.length)]);
+    } else {
+      loadQuestion(window.MathBank.generateDynamicQuestion(target.category));
+    }
+  }
+
+  // 安全渲染 AI 返回的 Markdown + LaTeX（彻底消除界面里难看的 ###、**、*、--- 原始符号）
+  function renderRichTextWithMath(container, rawText) {
+    const mathTokens = [];
+    let safe = String(rawText || '');
+    // 1. 先保护所有 $$...$$ 和 $...$ 数学公式，避免公式内的 * 或 _ 被当作 Markdown 处理
+    safe = safe.replace(/\$\$[\s\S]*?\$\$/g, m => {
+      mathTokens.push(m);
+      return `@@MATH_${mathTokens.length - 1}@@`;
+    });
+    safe = safe.replace(/\$[^$\n]+?\$/g, m => {
+      mathTokens.push(m);
+      return `@@MATH_${mathTokens.length - 1}@@`;
+    });
+
+    // 2. HTML 转义防注入
+    safe = safe
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    // 3. 逐行转换为干净的 HTML 结构
+    const lines = safe.split(/\r?\n/);
+    const out = [];
+    let inUl = false;
+    let inOl = false;
+    const closeLists = () => {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (inOl) { out.push('</ol>'); inOl = false; }
+    };
+    const inlineFormat = s =>
+      s
+        .replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+?)`/g, '<code>$1</code>')
+        .replace(/(^|\s)\*([^*\s][^*]*?)\*(?=\s|[，。！？；：,.!?]|$)/g, '$1<em>$2</em>')
+        .replace(/\*\*/g, '');
+
+    for (let rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        closeLists();
+        continue;
+      }
+      if (/^-{3,}$|^\*{3,}$|^_{3,}$/.test(line)) {
+        closeLists();
+        out.push('<hr/>');
+        continue;
+      }
+      const hMatch = line.match(/^#{1,6}\s*(.+)$/);
+      if (hMatch) {
+        closeLists();
+        out.push(`<h4>${inlineFormat(hMatch[1].replace(/#+$/, '').trim())}</h4>`);
+        continue;
+      }
+      const ulMatch = line.match(/^[\*\-\•]\s+(.+)$/);
+      if (ulMatch) {
+        if (inOl) { out.push('</ol>'); inOl = false; }
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push(`<li>${inlineFormat(ulMatch[1])}</li>`);
+        continue;
+      }
+      const olMatch = line.match(/^\d+[\.\、]\s+(.+)$/);
+      if (olMatch) {
+        if (inUl) { out.push('</ul>'); inUl = false; }
+        if (!inOl) { out.push('<ol>'); inOl = true; }
+        out.push(`<li>${inlineFormat(olMatch[1])}</li>`);
+        continue;
+      }
+      closeLists();
+      out.push(`<p>${inlineFormat(line)}</p>`);
+    }
+    closeLists();
+
+    let html = out.join('');
+    // 4. 还原所有数学公式并调用 KaTeX 渲染
+    html = html.replace(/@@MATH_(\d+)@@/g, (_, idx) => mathTokens[Number(idx)] || '');
+    container.innerHTML = html;
+    renderMath(container);
   }
 
   function updateNetBadge() {
@@ -299,6 +457,7 @@
     });
 
     state.stats.total += 1;
+    recordTopicResult(q, ok);
     if (ok) {
       state.stats.correct += 1;
       state.stats.streak += 1;
@@ -624,11 +783,11 @@
     try {
       const sys = [
         '你是严谨的同济大学《高等数学》（上册）命题教授。',
-        '【绝对规则】你必须先出题、先完整演算并代回原式验算无误，最后才根据验算出的精确答案写 answerLatex 和 options！',
-        '严禁先猜选项再推导；严禁在 steps 中出现“哎呀、算错了、不对、重算”等草稿自言自语！',
+        '【绝对规则1 · 先算后出选项】你必须先出题、先在 derivation 中完整演算并代回原式验算无误，最后才根据验算出的精确答案写 answerLatex 和 options！严禁先猜选项再推导；严禁出现“哎呀、算错了、不对、重算”等草稿自言自语！',
+        '【绝对规则2 · 零跳步保姆级解析】steps 数组必须包含 3~4 步完整无跳步推导，每步以“【第一步 · 判型/思路】”“【第二步 · 关键变形/套公式】”“【第三步 · 逐步演算】”“【第四步 · 结论】”开头，写清每一步为什么这样做，绝不跳步，也不要使用 # 或 ** 符号！',
         '只输出合法 JSON，所有 LaTeX 反斜杠双写（如 \\\\frac、\\\\lim、\\\\sin），answerLatex 不要加 $ 符号。',
         '严格按此字段顺序输出：',
-        '{"subType":"考点","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部验算：算出精确解并求导或代回原方程确认100%正确","steps":["简洁严谨步骤1","步骤2"],"answerLatex":"纯LaTeX精确答案（不含$）","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句提示","pitfall":"一句易错点"}'
+        '{"subType":"考点","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部验算：算出精确解并求导或代回原方程确认100%正确","steps":["【第一步 · 判型与思路】...","【第二步 · 关键变形】...","【第三步 · 逐步计算】..."],"answerLatex":"纯LaTeX精确答案（不含$）","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句提示","pitfall":"一句易错点"}'
       ].join('\n');
 
       let validQ = null;
@@ -667,9 +826,9 @@
     try {
       const sys = [
         '你是严谨的同济《高等数学》上册命题教授。只输出长度为 3 的合法 JSON 数组。',
-        '【绝对规则】每道题必须先写 prompt 和 derivation（完整计算并代回验算），最后再根据算出的精确解写 steps、answerLatex（不含$）和 options！',
-        '严禁先猜选项；严禁在 steps 里出现“算错了/哎呀/不对/选项里没有”等自言自语；所有 LaTeX 反斜杠双写。',
-        '每项严格按此字段顺序：{"category":"limit/indefinite/definite/ode","subType":"","difficulty":"基础或提高","prompt":"","derivation":"内部完整计算与代回验算","steps":[""],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"","pitfall":""}'
+        '【绝对规则1】每道题必须先写 prompt 和 derivation（完整计算并代回验算），最后再根据算出的精确解写 steps、answerLatex（不含$）和 options！',
+        '【绝对规则2】steps 必须包含 3~4 步零跳步同济教材风解析（以【第一步 · ...】【第二步 · ...】【第三步 · ...】开头），写清前因后果，不用 # 或 ** 符号；所有 LaTeX 反斜杠双写。',
+        '每项严格按此字段顺序：{"category":"limit/indefinite/definite/ode","subType":"","difficulty":"基础或提高","prompt":"","derivation":"内部完整计算与代回验算","steps":["【第一步 · ...】...","【第二步 · ...】...","【第三步 · ...】..."],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"","pitfall":""}'
       ].join('\n');
       const raw = await callAI([
         { role: 'system', content: sys },
@@ -700,6 +859,66 @@
       $('syncLog').textContent = `批量出题失败：${e.message}`;
     } finally {
       btn.disabled = false;
+    }
+  }
+
+  // 根据用户的错题本与薄弱点，实时让 AI 生成 2 道针对性巩固新题并入库开刷
+  async function generateTargetedAiQuestions(triggerBtn) {
+    const tops = getTopWeakTopics(3);
+    const wrongSamples = (state.wrongBank || []).slice(0, 4).map(q =>
+      `【${window.MathBank.CATEGORIES[q.category]?.short || '高数'}·${q.subType || ''}】${q.prompt.slice(0, 60)}`
+    );
+    if (tops.length === 0 && wrongSamples.length === 0) {
+      alert('目前还没有错题记录，先刷几道题或把不会的题点「+ 错题本」，AI 就能精准针对你的薄弱点出题！');
+      return;
+    }
+    const oldText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = 'AI 定向出题中...';
+    }
+    try {
+      const targetDesc = tops.map(t => `【${window.MathBank.CATEGORIES[t.category]?.name || '高数上'} - ${t.subType}】`).join('、');
+      const sys = [
+        '你是严谨的同济《高等数学》上册私人提分教练。请严格输出长度为 2 的合法 JSON 数组。',
+        '【任务】根据学生最近的错题与薄弱考点，命制 2 道同考点、换参数/换场景的巩固练习题（不要照抄原题）。',
+        '【绝对规则1】先写 prompt 和 derivation（完整演算并求导/代回验算 100% 准确），最后才写 steps、answerLatex（不含$）和 options！',
+        '【绝对规则2】steps 必须采用 3~4 步零跳步保姆级同济风格（以【第一步 · ...】【第二步 · ...】【第三步 · ...】开头），写清为什么这么做，不用 # 或 **；所有 LaTeX 反斜杠双写。',
+        '字段顺序：{"category":"limit/derivative/indefinite/definite/ode","subType":"考点（标明针对薄弱点）","difficulty":"基础或提高","prompt":"","derivation":"内部精确演算与验算","steps":["【第一步 · ...】...","【第二步 · ...】...","【第三步 · ...】..."],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"","pitfall":""}'
+      ].join('\n');
+
+      const raw = await callAI([
+        { role: 'system', content: sys },
+        {
+          role: 'user',
+          content: `学生当前最薄弱考点：${targetDesc || '综合计算'}\n最近错题示例：\n${wrongSamples.join('\n') || '无'}\n\n请针对上述薄弱点生成 2 道巩固新题，确保每道题零计算错误、步骤详尽无跳步。`
+        }
+      ], 0.15);
+
+      const arr = safeParseMathJSON(raw, true);
+      if (!Array.isArray(arr) || arr.length === 0) throw new Error('AI 未返回有效题目数组');
+      const addedList = [];
+      const fallbackCat = tops[0]?.category || 'ode';
+      arr.forEach(item => {
+        try {
+          const cleanQ = sanitizeAiQuestion(item, fallbackCat);
+          state.onlineBank.questions.unshift(cleanQ);
+          addedList.push(cleanQ);
+        } catch (_) {}
+      });
+      if (addedList.length === 0) throw new Error('生成的题目未通过数学校验，请重试一次');
+      state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
+      saveOnlineBank();
+      switchView('practice');
+      loadQuestion(addedList[0]);
+      alert(`已根据你的薄弱点实时生成并入库 ${addedList.length} 道巩固新题，现在直接为你展示第 1 道！`);
+    } catch (e) {
+      alert('定向出题失败：' + e.message);
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = oldText;
+      }
     }
   }
 
@@ -784,6 +1003,7 @@
 
     ex.questions.forEach((q, i) => {
       const ok = ex.answers[i] === q.correctIndex;
+      recordTopicResult(q, ok);
       if (ok) right++;
       else addWrong(q);
 
@@ -1113,6 +1333,7 @@
       state.stats.total += 1;
       state.stats.correct += 1;
       state.stats.streak += 1;
+      recordTopicResult(state.currentQ, true);
       saveState();
       $('selfJudge').classList.add('hidden');
       $('resultBanner').className = 'result-banner ok';
@@ -1122,6 +1343,7 @@
     $('btnMarkWrong').addEventListener('click', () => {
       state.stats.total += 1;
       state.stats.streak = 0;
+      recordTopicResult(state.currentQ, false);
       addWrong(state.currentQ);
       saveState();
       $('selfJudge').classList.add('hidden');
@@ -1148,15 +1370,14 @@
         const reply = await callAI([
           {
             role: 'system',
-            content: '你是同济《高等数学》上册金牌助教。请用清晰、通俗、分步的简体中文讲解学生的疑问，重点讲清“为什么想到这一步”和“易错点”，数学公式用 $...$ 或 $$...$$。'
+            content: '你是同济《高等数学》上册金牌助教。请用清晰、通俗、零跳步的简体中文分步骤讲解（按 1. 2. 3. 层次分明，不要堆砌多余分隔线或乱用井号），重点讲清“为什么想到这一步”和“易错点”，数学公式用 $...$ 或 $$...$$。'
           },
           {
             role: 'user',
             content: `题目：${state.currentQ.prompt}\n参考答案：${state.currentQ.answerLatex}\n已有解析：${(state.currentQ.steps || []).join('；')}\n\n学生要求：${ask}`
           }
         ]);
-        $('aiReplyBox').textContent = reply;
-        renderMath($('aiReplyBox'));
+        renderRichTextWithMath($('aiReplyBox'), reply);
       } catch (e) {
         $('aiReplyBox').textContent = '请求失败：' + e.message;
       } finally {
@@ -1177,6 +1398,11 @@
 
     $('btnSkip').addEventListener('click', () => loadQuestion());
     $('btnNext').addEventListener('click', () => loadQuestion());
+
+    // 智能薄弱点与错题定向出题事件
+    if ($('btnPracticeWeak')) $('btnPracticeWeak').addEventListener('click', practiceWeakTopic);
+    if ($('btnAiWeakAdd')) $('btnAiWeakAdd').addEventListener('click', () => generateTargetedAiQuestions($('btnAiWeakAdd')));
+    if ($('btnReviewAiDrill')) $('btnReviewAiDrill').addEventListener('click', () => generateTargetedAiQuestions($('btnReviewAiDrill')));
 
     // 模考事件
     $('btnStartExam').addEventListener('click', startExam);
@@ -1291,6 +1517,7 @@
         wrongBank: state.wrongBank,
         favBank: state.favBank,
         notes: state.notes,
+        weakMap: state.weakMap,
         onlineBank: state.onlineBank
       };
       downloadFile('同济高数上刷题备份.json', JSON.stringify(payload, null, 2), 'application/json');
@@ -1306,6 +1533,7 @@
           if (Array.isArray(d.wrongBank)) state.wrongBank = d.wrongBank;
           if (Array.isArray(d.favBank)) state.favBank = d.favBank;
           if (d.notes) state.notes = d.notes;
+          if (d.weakMap) state.weakMap = d.weakMap;
           if (d.onlineBank) state.onlineBank = d.onlineBank;
           saveState(); saveOnlineBank();
           alert('数据导入成功！');

@@ -162,7 +162,11 @@
       prompt: `求曲线 $y = ${a === 1 ? '' : a}x^3 ${bStr} ${cStr}$ 在 $x = 1$ 处的切线斜率：`,
       options, correctIndex, answerLatex: `${k}`,
       hint: `先求导 $y' = ${3 * a}x^2 ${2 * b >= 0 ? '+ ' + 2 * b : '- ' + (-2 * b)}x$，再代入 $x=1$。`,
-      steps: [`$y'(x) = ${3 * a}x^2 ${2 * b >= 0 ? '+ ' + 2 * b : '- ' + (-2 * b)}x$，故 $y'(1) = ${k}$。`],
+      steps: [
+        `【第一步 · 明确几何意义】曲线在点 $x_0$ 处的切线斜率等于函数在该点的一阶导数值 $k = y'(x_0)$。`,
+        `【第二步 · 逐项求导】对 $y = ${a === 1 ? '' : a}x^3 ${bStr} ${cStr}$ 求导（常数项导数为 $0$）：$$y'(x) = ${3 * a}x^2 ${2 * b >= 0 ? '+ ' + 2 * b : '- ' + (-2 * b)}x$$`,
+        `【第三步 · 代入横坐标】令 $x = 1$ 得切线斜率：$$k = y'(1) = ${3 * a}\\times 1^2 ${2 * b >= 0 ? '+ ' + 2 * b : '- ' + (-2 * b)}\\times 1 = ${k}$$`
+      ],
       pitfall: '常数项求导为 $0$，不要带入斜率计算。'
     });
   });
@@ -176,7 +180,11 @@
       prompt: `设 $f'(x_0) = ${fp}$，求极限：$$\\lim_{h \\to 0} \\frac{f(x_0 + ${a === 1 ? '' : a}h) - f(x_0 - ${b === 1 ? '' : b}h)}{h}$$`,
       options, correctIndex, answerLatex: `${val}`,
       hint: `分子自变量之差为 $(${a}+${b})h = ${a + b}h$。`,
-      steps: [`原极限 $= (${a} + ${b})f'(x_0) = ${a + b} \\times ${fp} = ${val}$。`],
+      steps: [
+        `【第一步 · 添减中心项 $f(x_0)$】将分子拆成两个标准导数定义式的差：$$\\frac{f(x_0+${a === 1 ? '' : a}h) - f(x_0) + f(x_0) - f(x_0-${b === 1 ? '' : b}h)}{h}$$`,
+        `【第二步 · 凑齐自变量增量】分别将分母配成 $${a === 1 ? '' : a}h$ 和 $-${b === 1 ? '' : b}h$：$$${a}\\cdot\\frac{f(x_0+${a === 1 ? '' : a}h)-f(x_0)}{${a === 1 ? '' : a}h} + ${b}\\cdot\\frac{f(x_0-${b === 1 ? '' : b}h)-f(x_0)}{-${b === 1 ? '' : b}h}$$`,
+        `【第三步 · 取极限】因 $f'(x_0) = ${fp}$，故原极限 $= (${a} + ${b})f'(x_0) = ${a + b} \\times ${fp} = ${val}$。`
+      ],
       pitfall: '注意减负得正：$a - (-b) = a + b$。'
     });
   });
@@ -190,7 +198,11 @@
       prompt: `求函数 $y = \\ln(${a === 1 ? '' : a}x^2 + ${b})$ 的导数 $y'$：`,
       options, correctIndex, answerLatex: ans,
       hint: '链式法则：$(\\ln u)\' = \\frac{u\'}{u}$。',
-      steps: [`分子为内层导数 $${2 * a}x$，分母为 $${a === 1 ? '' : a}x^2 + ${b}$，故 $y' = ${ans}$。`],
+      steps: [
+        `【第一步 · 拆分内外层】设外层 $y = \\ln u$，内层 $u = ${a === 1 ? '' : a}x^2 + ${b}$。`,
+        `【第二步 · 分别求导】外层导数 $\\frac{dy}{du} = \\frac{1}{u}$；内层导数 $u' = ${2 * a}x$。`,
+        `【第三步 · 链式法则相乘】$$y' = \\frac{1}{u}\\cdot u' = ${ans}$$`
+      ],
       pitfall: '链式法则切记乘以内层导数 $u\'$。'
     });
   });
@@ -204,7 +216,11 @@
       prompt: `设参数方程 $\\begin{cases} x = ${a === 1 ? '' : a}t^2 \\\\ y = ${b === 1 ? '' : b}t^3 \\end{cases}$，求 $t = ${t0}$ 时的 $\\frac{dy}{dx}$：`,
       options, correctIndex, answerLatex: ans,
       hint: `$\\frac{dy}{dx} = \\frac{y'(t)}{x'(t)} = \\frac{${3 * b}t^2}{${2 * a}t}$。`,
-      steps: [`化简得 $\\frac{dy}{dx} = ${frac(3 * b, 2 * a)}t$，代入 $t = ${t0}$ 得 $${ans}$。`],
+      steps: [
+        `【第一步 · 对参数 $t$ 分别求导】$$x'(t) = ${2 * a}t, \\qquad y'(t) = ${3 * b}t^2$$`,
+        `【第二步 · 套参数方程一阶导公式】$$\\frac{dy}{dx} = \\frac{y'(t)}{x'(t)} = \\frac{${3 * b}t^2}{${2 * a}t} = ${frac(3 * b, 2 * a)}t$$`,
+        `【第三步 · 代入 $t = ${t0}$】$$\\left.\\frac{dy}{dx}\\right|_{t=${t0}} = ${frac(3 * b, 2 * a)}\\times ${t0} = ${ans}$$`
+      ],
       pitfall: '是 $y\'(t)$ 在分子、$x\'(t)$ 在分母，别写反。'
     });
   });
@@ -221,7 +237,11 @@
       prompt: `求曲线 $y = x^3 ${pStr} ${bStr}$ 的拐点横坐标：`,
       options, correctIndex, answerLatex: ans,
       hint: `求二阶导 $y'' = 6x ${2 * p >= 0 ? '+ ' + 2 * p : '- ' + (-2 * p)} = 0$。`,
-      steps: [`令 $y'' = 6(x ${a > 0 ? '- ' + a : '+ ' + (-a)}) = 0$，左右二阶导变号，故拐点横坐标为 $${ans}$。`],
+      steps: [
+        `【第一步 · 求一阶导数】$y' = 3x^2 ${2 * p >= 0 ? '+ ' + 2 * p : '- ' + (-2 * p)}x$。`,
+        `【第二步 · 求二阶导并令其为 0】$$y'' = 6x ${2 * p >= 0 ? '+ ' + 2 * p : '- ' + (-2 * p)} = 6(x ${a > 0 ? '- ' + a : '+ ' + (-a)}) = 0 \\implies x = ${a}$$`,
+        `【第三步 · 检查凹凸性变号】当 $x < ${a}$ 时 $y'' < 0$（凸），当 $x > ${a}$ 时 $y'' > 0$（凹），二阶导在两侧异号，故拐点横坐标为 $${ans}$。`
+      ],
       pitfall: '二阶导数为 $0$ 且左右变号才是拐点。'
     });
   });
@@ -236,7 +256,11 @@
       prompt: `求不定积分：$$\\int \\frac{1}{x^2 + ${a * a}} \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `将 $${a * a}$ 看作 $${a}^2$，套用 $\\frac{1}{a}\\arctan\\frac{x}{a} + C$。`,
-      steps: [`直接套公式（$a = ${a}$）得 $${ans}$。`],
+      steps: [
+        `【第一步 · 识别基本积分模型】将分母写为 $x^2 + ${a}^2$，对应同济基本积分表中的 $\\int \\frac{dx}{x^2+a^2}$ 型（这里 $a = ${a}$）。`,
+        `【第二步 · 提取系数凑标准形】提出 $\\frac{1}{${a * a}}$ 并凑 $d\\left(\\frac{x}{${a}}\\right)$：$$\\int \\frac{dx}{x^2+${a}^2} = \\frac{1}{${a}}\\int \\frac{d(x/${a})}{(x/${a})^2 + 1}$$`,
+        `【第三步 · 套用公式得结果】由 $\\int \\frac{du}{u^2+1} = \\arctan u + C$ 得：$$${ans}$$`
+      ],
       pitfall: '别把 $a^2$ 当成 $a$ 代入！'
     });
   });
@@ -250,7 +274,11 @@
       prompt: `求不定积分：$$\\int \\frac{1}{\\sqrt{${a * a} - x^2}} \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `套用 $\\int \\frac{dx}{\\sqrt{a^2-x^2}} = \\arcsin\\frac{x}{a} + C$（前面无 $\\frac{1}{a}$）。`,
-      steps: [`代入 $a = ${a}$ 得 $${ans}$。`],
+      steps: [
+        `【第一步 · 识别标准形】将根号下写为 $${a}^2 - x^2$，对应基本积分公式 $\\int \\frac{dx}{\\sqrt{a^2-x^2}} = \\arcsin\\frac{x}{a} + C$（这里 $a = ${a}$）。`,
+        `【第二步 · 凑微分推导】从根号中提出 $${a}$ 得 $\\int \\frac{dx}{${a}\\sqrt{1-(x/${a})^2}} = \\int \\frac{d(x/${a})}{\\sqrt{1-(x/${a})^2}}$（系数 $${a}$ 恰好约掉）。`,
+        `【第三步 · 写出结果】直接积分得：$$${ans}$$`
+      ],
       pitfall: '$\\arcsin\\frac{x}{a}$ 前面没有 $\\frac{1}{a}$！'
     });
   });
@@ -264,7 +292,11 @@
       prompt: `求不定积分：$$\\int \\frac{1}{x^2 - ${a * a}} \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `套用 $\\frac{1}{2a}\\ln\\left|\\frac{x-a}{x+a}\\right| + C$（这里 $a=${a}$）。`,
-      steps: [`裂项为 $\\frac{1}{${2 * a}}(\\frac{1}{x-${a}}-\\frac{1}{x+${a}})$，积分得 $${ans}$。`],
+      steps: [
+        `【第一步 · 因式分解并裂项】将分母分解为 $(x-${a})(x+${a})$，拆成两个简单分式之差：$$\\frac{1}{x^2-${a * a}} = \\frac{1}{${2 * a}}\\left(\\frac{1}{x-${a}} - \\frac{1}{x+${a}}\\right)$$`,
+        `【第二步 · 逐项积分】$$\\frac{1}{${2 * a}}\\left(\\ln|x-${a}| - \\ln|x+${a}|\\right) + C$$`,
+        `【第三步 · 合并对数】利用 $\\ln A - \\ln B = \\ln\\frac{A}{B}$ 化简得：$$${ans}$$`
+      ],
       pitfall: '系数是 $\\frac{1}{2a}$ 不是 $\\frac{1}{a}$！'
     });
   });
@@ -299,7 +331,11 @@
       prompt: `求不定积分：$$\\int \\frac{1}{${a}x ${bStr}} \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `凑微分 $dx = \\frac{1}{${a}}d(${a}x ${bStr})$。`,
-      steps: [`$\\frac{1}{${a}}\\int \\frac{d(${a}x ${bStr})}{${a}x ${bStr}} = ${ans}$。`],
+      steps: [
+        `【第一步 · 线性凑微分】令 $u = ${a}x ${bStr}$，则 $du = ${a}\\,dx \\implies dx = \\frac{1}{${a}}\\,du$。`,
+        `【第二步 · 代入原积分】$$\\int \\frac{1}{${a}x ${bStr}}\\,dx = \\frac{1}{${a}}\\int \\frac{1}{u}\\,du = \\frac{1}{${a}}\\ln|u| + C$$`,
+        `【第三步 · 回代原变量】将 $u = ${a}x ${bStr}$ 代回得：$$${ans}$$`
+      ],
       pitfall: '线性凑微分千万别漏前面系数 $\\frac{1}{a}$。'
     });
   });
@@ -317,7 +353,11 @@
       prompt: `求不定积分：$$\\int ${isSin ? '\\sin' : '\\cos'} ${a}x \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `凑微分 $dx = \\frac{1}{${a}}d(${a}x)$，注意 $\\sin$ 积分带负号。`,
-      steps: [`直接凑微分得 $${ans}$。`],
+      steps: [
+        `【第一步 · 凑微分】令 $u = ${a}x$，则 $du = ${a}\\,dx \\implies dx = \\frac{1}{${a}}\\,du$。`,
+        `【第二步 · 套三角积分公式】$$\\frac{1}{${a}}\\int ${isSin ? '\\sin' : '\\cos'} u\\,du = ${isSin ? `-\\frac{1}{${a}}\\cos u` : `\\frac{1}{${a}}\\sin u`} + C$$`,
+        `【第三步 · 回代 $u = ${a}x$】得到最终结果：$$${ans}$$`
+      ],
       pitfall: '区分求导与积分的符号：$\\int \\sin u\\,du = -\\cos u + C$。'
     });
   });
@@ -331,7 +371,11 @@
       prompt: `求不定积分：$$\\int \\frac{x}{x^2 + ${k}} \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `分子 $x\\,dx = \\frac{1}{2}d(x^2 + ${k})$。`,
-      steps: [`$\\frac{1}{2}\\int \\frac{d(x^2+${k})}{x^2+${k}} = ${ans}$。`],
+      steps: [
+        `【第一步 · 观察分子与分母导数关系】分母 $u = x^2 + ${k}$ 的微分是 $du = 2x\\,dx$，因此分子 $x\\,dx = \\frac{1}{2}\\,d(x^2 + ${k})$。`,
+        `【第二步 · 换元积分】$$\\int \\frac{x}{x^2+${k}}\\,dx = \\frac{1}{2}\\int \\frac{du}{u} = \\frac{1}{2}\\ln|u| + C$$`,
+        `【第三步 · 回代并去绝对值】因 $x^2 + ${k} > 0$ 恒成立，去掉绝对值得：$$${ans}$$`
+      ],
       pitfall: '分子有 $x$ 时是对数型，分子为常数才是 $\\arctan$ 型！'
     });
   });
@@ -347,7 +391,11 @@
       prompt: `计算定积分：$$\\int_{-${a}}^{${a}} \\left(x^3 e^{x^2} + ${k === 1 ? '' : k}x^2\\right) dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `奇函数 $x^3 e^{x^2}$ 积分为 $0$；偶函数化为 $2\\int_0^{${a}} ${k === 1 ? '' : k}x^2\\,dx$。`,
-      steps: [`$2\\left[${frac(k, 3)}x^3\\right]_0^{${a}} = ${ans}$。`],
+      steps: [
+        `【第一步 · 利用对称区间拆奇偶】积分区间 $[-${a}, ${a}]$ 关于原点对称：第一项 $x^3 e^{x^2}$ 满足 $f(-x)=-f(x)$ 是奇函数，积分为 $0$；第二项 $${k === 1 ? '' : k}x^2$ 是偶函数。`,
+        `【第二步 · 偶函数翻倍】原积分简化为：$$2\\int_0^{${a}} ${k === 1 ? '' : k}x^2\\,dx$$`,
+        `【第三步 · 牛顿-莱布尼茨求值】$$2\\left[${frac(k, 3)}x^3\\right]_0^{${a}} = 2\\times ${frac(k * a * a * a, 3)} = ${ans}$$`
+      ],
       pitfall: '偶函数别忘乘 $2$！'
     });
   });
@@ -361,7 +409,11 @@
       prompt: `计算反常积分：$$\\int_{0}^{+\\infty} e^{-${a}x} \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `原函数为 $-\\frac{1}{${a}}e^{-${a}x}$。`,
-      steps: [`$\\lim_{b\\to+\\infty}\\left[-\\frac{1}{${a}}e^{-${a}x}\\right]_0^b = 0 - \\left(-${ans}\\right) = ${ans}$。`],
+      steps: [
+        `【第一步 · 按反常积分定义改写为极限】$$\\int_0^{+\\infty} e^{-${a}x}\\,dx = \\lim_{b \\to +\\infty} \\int_0^b e^{-${a}x}\\,dx$$`,
+        `【第二步 · 求原函数并代上下限】原函数为 $-\\frac{1}{${a}}e^{-${a}x}$，代入 $0$ 和 $b$：$$\\lim_{b \\to +\\infty} \\left(-\\frac{1}{${a}}e^{-${a}b} - \\left(-\\frac{1}{${a}}e^0\\right)\\right)$$`,
+        `【第三步 · 取极限】当 $b \\to +\\infty$ 时 $e^{-${a}b} \\to 0$，而 $e^0 = 1$，故原积分为 $${ans}$。`
+      ],
       pitfall: '通用重要结论（拉普拉斯变换基础）：$\\int_0^{+\\infty} e^{-ax}dx = \\frac{1}{a}\\;(a>0)$。'
     });
   });
@@ -376,7 +428,11 @@
       prompt: `计算定积分：$$\\int_{-${r}}^{${r}} \\sqrt{${r * r} - x^2} \\, dx$$`,
       options, correctIndex, answerLatex: cleanAns,
       hint: `被积函数是半径 $R = ${r}$ 的上半圆，面积为 $\\frac{1}{2}\\pi R^2$。`,
-      steps: [`由定积分几何意义，原式等于半径 $${r}$ 的半圆面积：$$\\frac{1}{2}\\pi\\cdot ${r}^2 = ${cleanAns}$$`],
+      steps: [
+        `【第一步 · 识别几何图形】令 $y = \\sqrt{${r * r} - x^2} \\ge 0$，两边平方得 $x^2 + y^2 = ${r}^2$，说明曲线是圆心在原点、半径 $R = ${r}$ 的上半圆。`,
+        `【第二步 · 对应积分区间】$x \\in [-${r}, ${r}]$ 恰好覆盖整个上半圆的水平跨度，故定积分等于该半圆面积。`,
+        `【第三步 · 套半圆面积公式】$$S = \\frac{1}{2}\\pi R^2 = \\frac{1}{2}\\pi \\times ${r}^2 = ${cleanAns}$$`
+      ],
       pitfall: '若是 $\\int_0^R$（四分之一圆），则为 $\\frac{1}{4}\\pi R^2$。'
     });
   });
@@ -391,7 +447,11 @@
       prompt: `设 $F(x) = \\int_{0}^{x^{${k}}} \\cos t \\, dt$，求 $F'(x)$：`,
       options, correctIndex, answerLatex: ans,
       hint: `上限代入被积函数再乘上限导数 $(x^{${k}})' = ${k}${powPrev}$。`,
-      steps: [`$F'(x) = \\cos(x^{${k}})\\cdot(x^{${k}})' = ${ans}$。`],
+      steps: [
+        `【第一步 · 写出变上限求导公式】对 $F(x) = \\int_a^{\\varphi(x)} f(t)\\,dt$，有复合求导公式 $F'(x) = f(\\varphi(x))\\cdot \\varphi'(x)$。`,
+        `【第二步 · 代入上限函数】将被积函数 $\\cos t$ 中的 $t$ 换成上限 $x^{${k}}$，得到 $\\cos(x^{${k}})$。`,
+        `【第三步 · 乘以上限的导数】因为 $(x^{${k}})' = ${k}${powPrev}$，相乘即得：$$F'(x) = ${ans}$$`
+      ],
       pitfall: '不要对被积函数 $\\cos t$ 本身求导！只需代入上限再乘上限导数。'
     });
   });
@@ -405,7 +465,11 @@
       prompt: `计算定积分：$$\\int_{0}^{${a}} \\frac{1}{x^2 + ${a * a}} \\, dx$$`,
       options, correctIndex, answerLatex: ans,
       hint: `原函数为 $\\frac{1}{${a}}\\arctan\\frac{x}{${a}}$，上限代入得 $\\arctan 1 = \\frac{\\pi}{4}$。`,
-      steps: [`$\\frac{1}{${a}}(\\arctan 1 - \\arctan 0) = \\frac{1}{${a}}\\cdot\\frac{\\pi}{4} = ${ans}$。`],
+      steps: [
+        `【第一步 · 求被积函数的原函数】由基本公式 $\\int \\frac{dx}{x^2+a^2} = \\frac{1}{a}\\arctan\\frac{x}{a}+C$（$a=${a}$），得原函数 $F(x) = \\frac{1}{${a}}\\arctan\\frac{x}{${a}}$。`,
+        `【第二步 · 代入上下限】$$F(${a}) - F(0) = \\frac{1}{${a}}\\arctan\\frac{${a}}{${a}} - \\frac{1}{${a}}\\arctan 0 = \\frac{1}{${a}}(\\arctan 1 - 0)$$`,
+        `【第三步 · 代特殊角求值】因 $\\arctan 1 = \\frac{\\pi}{4}$，故结果为：$$\\frac{1}{${a}}\\cdot\\frac{\\pi}{4} = ${ans}$$`
+      ],
       pitfall: '别漏乘原函数前面的 $\\frac{1}{a}$！'
     });
   });
@@ -419,7 +483,11 @@
       prompt: `求抛物线 $y = x^2$ 与直线 $y = ${a}x$ 所围成平面图形的面积：`,
       options, correctIndex, answerLatex: ans,
       hint: `交点为 $x = 0$ 和 $x = ${a}$，计算 $\\int_0^{${a}} (${a}x - x^2)\\,dx$。`,
-      steps: [`$\\left[\\frac{${a}}{2}x^2 - \\frac{1}{3}x^3\\right]_0^{${a}} = \\frac{${a * a * a}}{2} - \\frac{${a * a * a}}{3} = ${ans}$。`],
+      steps: [
+        `【第一步 · 联立求交点】令 $x^2 = ${a}x \\implies x(x - ${a}) = 0$，解得两曲线交点横坐标为 $x = 0$ 和 $x = ${a}$。`,
+        `【第二步 · 判断上下位置列积分】在 $[0, ${a}]$ 上直线 $y = ${a}x$ 在抛物线 $y = x^2$ 上方，故面积为：$$S = \\int_0^{${a}} (${a}x - x^2)\\,dx$$`,
+        `【第三步 · 算定积分】$$S = \\left[\\frac{${a}}{2}x^2 - \\frac{1}{3}x^3\\right]_0^{${a}} = \\frac{${a * a * a}}{2} - \\frac{${a * a * a}}{3} = ${ans}$$`
+      ],
       pitfall: `直线在抛物线上方，用 $${a}x - x^2$ 积分。`
     });
   });
@@ -435,7 +503,11 @@
       prompt: `求直线 $y = ${k === 1 ? '' : k}x$、$x = ${h}$ 与 $x$ 轴围成的三角形绕 $x$ 轴旋转一周所得体积：`,
       options, correctIndex, answerLatex: ans,
       hint: `套用 $V = \\pi\\int_0^{${h}} (${k === 1 ? '' : k}x)^2\\,dx$（也可直接用圆锥体积 $\\frac{1}{3}\\pi R^2 h$ 验算！）。`,
-      steps: [`$V = \\pi\\int_0^{${h}} ${k * k === 1 ? '' : k * k}x^2\\,dx = \\pi\\left[${frac(k * k, 3)}x^3\\right]_0^{${h}} = ${ans}$。`],
+      steps: [
+        `【第一步 · 套绕 $x$ 轴旋转体体积公式】$V = \\pi\\int_a^b [f(x)]^2\\,dx$，代入 $f(x) = ${k === 1 ? '' : k}x$ 与区间 $[0, ${h}]$：$$V = \\pi\\int_0^{${h}} (${k === 1 ? '' : k}x)^2\\,dx = \\pi\\int_0^{${h}} ${k * k === 1 ? '' : k * k}x^2\\,dx$$`,
+        `【第二步 · 求原函数并代上下限】$$V = \\pi\\left[${frac(k * k, 3)}x^3\\right]_0^{${h}} = \\pi\\cdot ${frac(k * k, 3)}\\cdot ${h}^3$$`,
+        `【第三步 · 化简结果】计算得旋转体体积 $V = ${ans}$。`
+      ],
       pitfall: `算完可以用初等圆锥体积 $\\frac{1}{3}\\pi (${k * h})^2 \\cdot ${h}$ 秒速验算！`
     });
   });
@@ -583,7 +655,11 @@
       prompt: `用待定系数法求微分方程 $${item.eq}$ 的特解时，应设 $y^*$ 为：`,
       options, correctIndex, answerLatex: item.ans,
       hint: item.h,
-      steps: [item.h, `因此正确特解形式为 $${item.ans}$。`],
+      steps: [
+        `【第一步 · 求齐次方程的特征根】先令方程右端为 $0$，解特征方程并确定所有特征根。`,
+        `【第二步 · 对比右端项确定重数 $k$】${item.h}`,
+        `【第三步 · 写出标准特解形式】套用待定系数模板（乘 $x^k$ 且多项式/正余弦系数设全），故应设：$$${item.ans}$$`
+      ],
       pitfall: '务必先求齐次特征根确定重数 $k\\in\\{0,1,2\\}$，并把多项式或正余弦设全！'
     });
   });
