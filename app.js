@@ -692,11 +692,25 @@
 
     const isGoogle = baseUrl.includes('generativelanguage.googleapis.com');
 
-    // Google Gemini 统一走官方原生接口 + 遇 404/429 自动实测切换可用模型
+    // Google Gemini 统一走官方原生接口 + 遇 404/429/503 自动重试并实测切换可用模型
     if (isGoogle) {
       try {
         return await invokeGeminiNative(apiKey, model, messages, false, temperature);
       } catch (e) {
+        // 503/500/502/504 属于 Google 服务器瞬间拥挤：先等待 1.2 秒原模型重试一次，再顺位切备用模型
+        if (e.status === 503 || e.status === 500 || e.status === 502 || e.status === 504) {
+          await new Promise(r => setTimeout(r, 1200));
+          try {
+            return await invokeGeminiNative(apiKey, model, messages, false, temperature);
+          } catch (_) {
+            try {
+              const { model: backup } = await findWorkingGeminiModel(apiKey, null, null, model);
+              return await invokeGeminiNative(apiKey, backup, messages, false, temperature);
+            } catch (_) {
+              throw new Error('Google 服务器当前访问高峰期拥挤（HTTP 503），属于临时波动，请等 5 秒后再点一次重试。');
+            }
+          }
+        }
         if (e.status === 404 || e.status === 429) {
           const { model: working } = await findWorkingGeminiModel(apiKey, null, null, model);
           model = working;
