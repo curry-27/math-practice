@@ -434,6 +434,7 @@ body {
 .badge-soft { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
 .badge-outline { border: 1px solid var(--border); color: var(--muted); }
 .badge-cyan { background: #ecfeff; color: #0e7490; }
+.badge-teal { background: #f0fdfa; color: #0f766e; border: 1px solid rgba(13, 148, 136, 0.3); }
 .badge-purple { background: #f3e8ff; color: #7e22ce; }
 .badge-amber { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(245,158,11,0.35); }
 
@@ -465,6 +466,8 @@ body {
 
 .action-chip:hover { border-color: var(--primary); color: var(--primary); }
 .action-chip.chip-ai { border-color: #c4b5fd; color: #7c3aed; }
+.action-chip.chip-variant { border-color: rgba(13, 148, 136, 0.5); color: #0d9488; font-weight: 600; }
+.action-chip.chip-variant:hover { background: rgba(13, 148, 136, 0.1); border-color: #0d9488; color: #0d9488; }
 .action-chip.faved { background: #fef3c7; border-color: #f59e0b; color: #b45309; }
 .action-chip.in-wrong { background: var(--danger-bg); border-color: rgba(220, 38, 38, 0.45); color: var(--danger); font-weight: 600; }
 

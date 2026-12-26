@@ -380,6 +380,7 @@
     $('qDiffTag').textContent = cur.difficulty || '基础';
     $('qLongTag').classList.toggle('hidden', !isLong);
     $('qDynTag').classList.toggle('hidden', !cur.isDynamic);
+    if ($('qVariantTag')) $('qVariantTag').classList.toggle('hidden', !cur.isVariant);
     $('qOnlineTag').classList.toggle('hidden', !(cur.isOnline || cur.isAiGenerated));
 
     $('qPrompt').innerHTML = cur.prompt.replace(/\n/g, '<br/>');
@@ -598,11 +599,16 @@
     return Array.from(new Set(list)).sort((a, b) => rankGeminiModel(b) - rankGeminiModel(a));
   }
 
-  // 校验并清洗 AI 生成的题目，拦截自相矛盾、算错重算、选项不匹配和多余 $ 符号
-  function sanitizeAiQuestion(q, fallbackCat) {
+  // 校验并清洗 AI 生成的题目（同时支持 4 选项选择题和主观证明/应用大题），拦截自相矛盾、算错重算、多余 $ 和 **/# 符号
+  function sanitizeAiQuestion(q, fallbackCat, expectLong = false) {
     if (!q || typeof q !== 'object' || !q.prompt) throw new Error('AI 题目缺少题干');
     const badPattern = /哎呀|算错了|计算有误|选项里没有|好像没有|换一道|不对[。，,.！!]|重新代入|重新核对/;
-    const stepsArr = Array.isArray(q.steps) ? q.steps.map(s => String(s || '').trim()).filter(Boolean) : [];
+    const cleanStepText = s =>
+      String(s || '')
+        .replace(/^#{1,6}\s*/g, '')
+        .replace(/\*\*([^*]+?)\*\*/g, '$1')
+        .trim();
+    const stepsArr = Array.isArray(q.steps) ? q.steps.map(cleanStepText).filter(Boolean) : [];
     const fullCheckText = stepsArr.join(' ') + ' ' + String(q.prompt || '');
     if (badPattern.test(fullCheckText)) {
       throw new Error('AI 演算过程存在自我纠错/矛盾，已自动拦截');
@@ -610,6 +616,25 @@
 
     const ans = cleanAnswerLatex(q.answerLatex);
     if (!ans) throw new Error('AI 题目缺少标准答案');
+
+    const baseObj = {
+      id: `ai-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      category: q.category && window.MathBank.CATEGORIES[q.category] ? q.category : fallbackCat,
+      subType: String(q.subType || 'AI 精选计算题').trim(),
+      difficulty: q.difficulty === '提高' ? '提高' : '基础',
+      prompt: String(q.prompt).replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>').trim(),
+      answerLatex: ans,
+      hint: String(q.hint || '先识别题型，再套用同济教材公式逐步计算。').replace(/\*\*/g, '').trim(),
+      steps: stepsArr.length ? stepsArr : [`【第一步 · 结论】标准答案为 $${ans}$。`],
+      pitfall: String(q.pitfall || '计算完成后务必求导或代回原式验算。').replace(/\*\*/g, '').trim(),
+      isAiGenerated: true,
+      isOnline: true
+    };
+
+    if (expectLong) {
+      baseObj.isLong = true;
+      return baseObj;
+    }
 
     let opts = Array.isArray(q.options) ? q.options.map(o => String(o || '').trim()).filter(Boolean) : [];
     if (opts.length !== 4) throw new Error('AI 题目选项数量不是 4 个');
@@ -630,21 +655,9 @@
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
 
-    return {
-      id: `ai-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      category: q.category && window.MathBank.CATEGORIES[q.category] ? q.category : fallbackCat,
-      subType: String(q.subType || 'AI 精选计算题').trim(),
-      difficulty: q.difficulty === '提高' ? '提高' : '基础',
-      prompt: String(q.prompt).trim(),
-      options: pool.map(p => p.text),
-      correctIndex: pool.findIndex(p => p.ok),
-      answerLatex: ans,
-      hint: String(q.hint || '先识别题型，再套用同济教材公式逐步计算。').trim(),
-      steps: stepsArr.length ? stepsArr : [`标准答案为 $${ans}$。`],
-      pitfall: String(q.pitfall || '计算完成后务必求导或代回原式验算。').trim(),
-      isAiGenerated: true,
-      isOnline: true
-    };
+    baseObj.options = pool.map(p => p.text);
+    baseObj.correctIndex = pool.findIndex(p => p.ok);
+    return baseObj;
   }
 
   async function invokeGeminiNative(apiKey, model, messages, isProbe = false, temperature = 0.45) {
@@ -822,6 +835,100 @@
         }
       }
       return JSON.parse(fixed);
+    }
+  }
+
+  // 本地同考点兜底抽题（离线或未配置 AI Key 时使用）
+  function pickLocalSimilarQuestion(cur) {
+    const pool = getAllStaticPool();
+    const cleanSub = String(cur.subType || '').replace(/（随机.*?）|（联网新题）|（同考点变式）/g, '').trim();
+    const kw = cleanSub.slice(0, 4);
+    let matches = pool.filter(q => q.id !== cur.id && q.category === cur.category && kw && String(q.subType || '').includes(kw));
+    if (matches.length === 0) {
+      matches = pool.filter(q => q.id !== cur.id && q.category === cur.category);
+    }
+    if (matches.length > 0) {
+      const fresh = matches.filter(q => !state.recentIds.includes(q.id));
+      const list = fresh.length ? fresh : matches;
+      return list[Math.floor(Math.random() * list.length)];
+    }
+    return window.MathBank.generateDynamicQuestion(cur.category);
+  }
+
+  // 一键生成与当前题目“完全相同考点、同题型、同难度”的 AI 变式新题（离线/无Key自动兜底本地同型题）
+  async function generateSimilarVariantQuestion() {
+    const cur = state.currentQ;
+    if (!cur) return;
+    const btn = $('btnSimilarQ');
+    const cfg = getAiConfig();
+    const hasAi = navigator.onLine && cfg.apiKey && cfg.apiKey.trim().length > 0;
+
+    // 离线或尚未填 API Key 时，直接走本地 325 题库同考点兜底，确保永远可用
+    if (!hasAi) {
+      const localSim = pickLocalSimilarQuestion(cur);
+      loadQuestion(localSim);
+      return;
+    }
+
+    const isLong = Boolean(cur.isLong || !Array.isArray(cur.options) || cur.options.length === 0);
+    const catInfo = window.MathBank.CATEGORIES[cur.category] || { name: '同济高数上' };
+    const cleanSub = String(cur.subType || '核心考点').replace(/（同考点变式）/g, '').trim();
+
+    btn.disabled = true;
+    btn.textContent = '变式出题中...';
+    try {
+      const sys = isLong
+        ? [
+            '你是严谨的同济大学《高等数学》（上册）命题教授。',
+            '【任务】参考下面这道原题，命制一道【考点完全相同、解题套路一致、但更换函数/参数/物理或生活情景】的主观大题（证明题或应用题），绝不照抄原题！',
+            '【绝对规则1】必须先在 derivation 中完整演算/证明并核验 100% 严谨无误，再写 steps 和 answerLatex（不含 $）。严禁出现“哎呀、算错了、不对、重算”等草稿自言自语！',
+            '【绝对规则2】steps 必须包含 3~4 步零跳步采分点解析（以“【采分点1 · ...】”“【采分点2 · ...】”开头），不用 # 或 ** 符号；所有 LaTeX 反斜杠双写。',
+            '只输出合法 JSON，严格按此字段顺序：',
+            '{"subType":"考点（同考点变式）","difficulty":"基础或提高","prompt":"【证明题/应用大题】完整题干（公式用$包裹）","derivation":"内部严谨演算与验算","steps":["【采分点1 · ...】...","【采分点2 · ...】...","【采分点3 · ...】..."],"answerLatex":"核心结论或答案纯LaTeX（不含$）","hint":"一句切入思路提示","pitfall":"一句易错点提醒"}'
+          ].join('\n')
+        : [
+            '你是严谨的同济大学《高等数学》（上册）命题教授。',
+            '【任务】参考下面这道原题，命制一道【考点完全相同、解法相同、但更换数字/函数/系数】的 4 选项计算变式题，绝不照抄原题！',
+            '【绝对规则1 · 先算后出选项】必须先写 prompt 和 derivation（完整演算并求导/代回原式验算 100% 准确），最后才写 steps、answerLatex（不含$）和 options！严禁先猜选项；严禁在 steps 中出现“哎呀、算错了、不对、选项里没有”等自言自语！',
+            '【绝对规则2 · 零跳步保姆级解析】steps 必须包含 3~4 步完整零跳步推导（以“【第一步 · ...】”“【第二步 · ...】”“【第三步 · ...】”开头），不用 # 或 ** 符号；所有 LaTeX 反斜杠双写。',
+            '只输出合法 JSON，严格按此字段顺序：',
+            '{"subType":"考点（同考点变式）","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部精确计算与代回验算","steps":["【第一步 · 判型与思路】...","【第二步 · 关键变形】...","【第三步 · 逐步计算】..."],"answerLatex":"纯LaTeX精确答案（不含$）","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句思路提示","pitfall":"一句易错点"}'
+          ].join('\n');
+
+      let validQ = null;
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const raw = await callAI([
+            { role: 'system', content: sys },
+            {
+              role: 'user',
+              content: `原题单元：${catInfo.name}\n原题考点：${cleanSub}\n原题难度：${cur.difficulty || '基础'}\n原题题干：${cur.prompt}\n原题答案：${cur.answerLatex}\n\n请基于以上完全相同的考点，生成一道全新的同考点变式题！`
+            }
+          ], 0.2);
+          const parsed = safeParseMathJSON(raw, false);
+          validQ = sanitizeAiQuestion(parsed, cur.category, isLong);
+          validQ.subType = cleanSub;
+          validQ.difficulty = cur.difficulty || validQ.difficulty;
+          validQ.isVariant = true;
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!validQ) throw lastErr || new Error('AI 变式题未通过数学校验，已为你切换本地同考点题');
+
+      state.onlineBank.questions.unshift(validQ);
+      state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
+      saveOnlineBank();
+      loadQuestion(validQ);
+    } catch (e) {
+      // 如果 AI 暂时不可用，体面地提示并允许用户决定或直接降级
+      alert(`AI 同考点变式生成失败（${e.message}），已自动从本地题库为你抽出一道同考点题！`);
+      loadQuestion(pickLocalSimilarQuestion(cur));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '同考点变式';
     }
   }
 
@@ -1371,6 +1478,7 @@
       renderMath($('hintBox'));
     });
 
+    if ($('btnSimilarQ')) $('btnSimilarQ').addEventListener('click', generateSimilarVariantQuestion);
     $('btnAiNew').addEventListener('click', generateAiSingle);
 
     $('btnRevealAnswer').addEventListener('click', () => {
