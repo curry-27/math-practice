@@ -58,6 +58,17 @@ window.MathBank = (function () {
       ]
     },
     {
+      cat: 'definite',
+      title: '定积分几何与物理应用公式（第 6 章）',
+      items: [
+        '<strong>平面图形面积（直角坐标）</strong>：上下型 $S = \\int_a^b [f_{\\text{上}}(x) - f_{\\text{下}}(x)]\\,dx$；左右型 $S = \\int_c^d [g_{\\text{右}}(y) - g_{\\text{左}}(y)]\\,dy$',
+        '<strong>平面图形面积（参数方程 / 极坐标）</strong>：参数方程 $S = \\int_{\\alpha}^{\\beta} |y(t)\\,x\'(t)|\\,dt$；极坐标 $S = \\frac{1}{2}\\int_{\\alpha}^{\\beta} r^2(\\theta)\\,d\\theta$',
+        '<strong>旋转体体积</strong>：绕 $x$ 轴 $V_x = \\pi\\int_a^b y^2\\,dx$；绕 $y$ 轴（柱壳法）$V_y = 2\\pi\\int_a^b x|y|\\,dx$ 或圆盘法 $V_y = \\pi\\int_c^d x^2\\,dy$；绕直线 $y=c$ 为 $V = \\pi\\int_a^b [f(x)-c]^2\\,dx$',
+        '<strong>平面曲线弧长</strong>：直角坐标 $s = \\int_a^b \\sqrt{1 + (y\')^2}\\,dx$；参数方程 $s = \\int_{\\alpha}^{\\beta} \\sqrt{(x\')^2 + (y\')^2}\\,dt$；极坐标 $s = \\int_{\\alpha}^{\\beta} \\sqrt{r^2 + (r\')^2}\\,d\\theta$',
+        '<strong>物理微元公式</strong>：变力做功 $W = \\int_a^b F(x)\\,dx$（抽水 $dW = \\rho g\\cdot dV\\cdot h(x)$）；水压力 $P = \\int_a^b \\rho g x\\cdot L(x)\\,dx$'
+      ]
+    },
+    {
       cat: 'ode',
       title: '微分方程通解公式速查（第 7 章）',
       items: [

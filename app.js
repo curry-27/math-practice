@@ -25,6 +25,8 @@
       questions: []
     },
     recentIds: [],
+    history: [],
+    historyIndex: -1,
     reviewTab: 'wrong',
     // 模考状态
     exam: {
@@ -347,8 +349,27 @@
     return chosen;
   }
 
-  function loadQuestion(q) {
-    state.currentQ = q || pickNextQuestion();
+  function updatePrevButton() {
+    const btn = $('btnPrev');
+    if (btn) btn.disabled = state.historyIndex <= 0;
+  }
+
+  function loadQuestion(q, opts = {}) {
+    const recordHistory = opts.recordHistory !== false;
+    const nextQ = q || pickNextQuestion();
+    if (recordHistory) {
+      if (state.historyIndex < state.history.length - 1) {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+      }
+      const last = state.history[state.history.length - 1];
+      if (!last || last.id !== nextQ.id) {
+        state.history.push(nextQ);
+        if (state.history.length > 50) state.history.shift();
+      }
+      state.historyIndex = state.history.length - 1;
+    }
+
+    state.currentQ = nextQ;
     state.answered = false;
 
     const cur = state.currentQ;
@@ -374,8 +395,24 @@
 
     updateFavButton();
     updateWrongButton();
+    updatePrevButton();
     renderAnswerInputArea();
     renderMath($('questionCard'));
+  }
+
+  function goPrevQuestion() {
+    if (state.historyIndex <= 0) return;
+    state.historyIndex -= 1;
+    loadQuestion(state.history[state.historyIndex], { recordHistory: false });
+  }
+
+  function goNextQuestion() {
+    if (state.historyIndex < state.history.length - 1) {
+      state.historyIndex += 1;
+      loadQuestion(state.history[state.historyIndex], { recordHistory: false });
+    } else {
+      loadQuestion();
+    }
   }
 
   function updateFavButton() {
@@ -1301,7 +1338,7 @@
       $('modeGroup').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       state.mode = btn.dataset.mode;
-      loadQuestion(state.currentQ);
+      loadQuestion(state.currentQ, { recordHistory: false });
     });
 
     $('chkDynamic').addEventListener('change', e => { state.dynamicEnabled = e.target.checked; });
@@ -1410,8 +1447,9 @@
       );
     }
 
+    if ($('btnPrev')) $('btnPrev').addEventListener('click', goPrevQuestion);
     $('btnSkip').addEventListener('click', () => loadQuestion());
-    $('btnNext').addEventListener('click', () => loadQuestion());
+    $('btnNext').addEventListener('click', goNextQuestion);
 
     // 智能薄弱点与错题定向出题事件
     if ($('btnPracticeWeak')) $('btnPracticeWeak').addEventListener('click', practiceWeakTopic);
@@ -1570,8 +1608,10 @@
       } else if (e.key.toLowerCase() === 'h') {
         $('hintBox').classList.toggle('hidden');
         renderMath($('hintBox'));
+      } else if (e.key === 'ArrowLeft') {
+        goPrevQuestion();
       } else if (e.key === 'Enter' && state.answered) {
-        loadQuestion();
+        goNextQuestion();
       }
     });
 
