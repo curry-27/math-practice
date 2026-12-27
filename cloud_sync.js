@@ -246,6 +246,8 @@
     syncing: false,
     applyingRemote: false,
     debounceTimer: null,
+    dirty: false,
+    queued: false,
     lastPullTime: 0
   };
 
@@ -275,16 +277,20 @@
   async function runTwoWaySync(opts) {
     const { silent = false, mode = 'both' } = opts || {};
     const adapter = runtime.adapter;
-    if (!adapter || runtime.syncing) return;
+    if (!adapter) return;
+    if (runtime.syncing) {
+      if (mode === 'both') runtime.queued = true;
+      return;
+    }
 
     const auth = loadAuthConfig();
     const tokInput = document.getElementById('suiteGhToken');
     const gistInput = document.getElementById('suiteGhGistId');
     const autoInput = document.getElementById('suiteGhAuto');
 
-    const token = ((tokInput && tokInput.value.trim()) || auth.token || '').trim();
-    let gistId = ((gistInput && gistInput.value.trim()) || auth.gistId || '').trim();
-    const autoSync = autoInput ? autoInput.checked : auth.autoSync !== false;
+    const token = silent ? auth.token : ((tokInput && tokInput.value.trim()) || auth.token || '').trim();
+    let gistId = silent ? auth.gistId : ((gistInput && gistInput.value.trim()) || auth.gistId || '').trim();
+    const autoSync = !silent && autoInput ? autoInput.checked : auth.autoSync !== false;
 
     if (!token) {
       if (!silent) setModalLog('请先粘贴你在 GitHub 生成的 ghp_... 同步口令', true);
@@ -313,7 +319,8 @@
           gistId = await discoverSuiteGist(token);
           if (gistId) {
             const retryResp = await ghFetch('https://api.github.com/gists/' + encodeURIComponent(gistId) + '?_t=' + Date.now(), token);
-            if (retryResp.ok) gistData = await retryResp.json();
+            if (!retryResp.ok) throw new Error('无法重新读取存档，已暂停写入');
+            gistData = await retryResp.json();
           }
         } else if (!getResp.ok) {
           throw new Error('读取云存档失败 (HTTP ' + getResp.status + ')');
@@ -322,6 +329,7 @@
         }
       }
 
+      if (gistData?.public) throw new Error('请选择非公开的 Gist 存档');
       const meta = loadAppMeta(adapter.appId);
 
       // 2. 拉取并智能合并云端该科目的存档
@@ -329,13 +337,15 @@
         let rawContent = gistData.files[adapter.fileName].content;
         if (gistData.files[adapter.fileName].truncated && gistData.files[adapter.fileName].raw_url) {
           const rawResp = await fetch(gistData.files[adapter.fileName].raw_url);
-          if (rawResp.ok) rawContent = await rawResp.text();
+          if (!rawResp.ok) throw new Error('存档下载不完整，已暂停写入');
+          rawContent = await rawResp.text();
         }
         if (rawContent) {
           const remoteObj = JSON.parse(rawContent);
           runtime.applyingRemote = true;
           try {
             adapter.importAndMerge(remoteObj, meta, SuiteSyncHelpers);
+            saveAppMeta(adapter.appId, meta);
           } finally {
             runtime.applyingRemote = false;
           }
@@ -344,6 +354,7 @@
 
       // 3. 导出合并后的最新本机数据并写回 Gist（不影响其他 3 科的文件）
       if (mode !== 'pull-only') {
+        runtime.dirty = false;
         const payloadObj = adapter.exportPayload(meta, SuiteSyncHelpers);
         payloadObj._syncedAt = new Date().toISOString();
         payloadObj._deviceId = getDeviceId();
@@ -353,7 +364,7 @@
           public: false,
           files: {}
         };
-        body.files[adapter.fileName] = { content: JSON.stringify(payloadObj, null, 2) };
+        body.files[adapter.fileName] = { content: JSON.stringify(payloadObj) };
 
         const writeUrl = gistId
           ? 'https://api.github.com/gists/' + encodeURIComponent(gistId)
@@ -373,6 +384,7 @@
 
       meta.lastSyncAt = Date.now();
       saveAppMeta(adapter.appId, meta);
+      if (!gistId) throw new Error('尚未找到云存档，请先在已有进度的设备上保存并立即同步');
       saveAuthConfig({ token, gistId, autoSync });
       if (gistInput) gistInput.value = gistId;
 
@@ -381,10 +393,15 @@
       updateTopButtonStatus('☁️ 已同步', true);
       setModalLog(`✓ 同步成功（${tStr}）· 四科共享存档 ID: ${gistId ? gistId.slice(0, 10) + '...' : '已绑定'}`, false);
     } catch (err) {
+      if (mode !== 'pull-only') runtime.dirty = true;
       updateTopButtonStatus('☁️ 同步异常', false);
       setModalLog('✘ ' + (err && err.message ? err.message : '网络异常，请检查网络'), true);
     } finally {
       runtime.syncing = false;
+      if (runtime.queued) {
+        runtime.queued = false;
+        SuiteCloudSync.notifyLocalChange();
+      }
     }
   }
 
@@ -523,6 +540,7 @@
 
   // ==================== 对外注册接口 ====================
   const SuiteCloudSync = {
+    getDeviceId,
     register(adapter) {
       runtime.adapter = adapter;
       const boot = () => {
@@ -538,11 +556,23 @@
         boot();
       }
 
+      // 两端同时打开时定期读取远端。只有本机有待上传的变更才写入。
+      setInterval(() => {
+        const auth = loadAuthConfig();
+        if (document.visibilityState !== 'visible' || !navigator.onLine || !auth.token ||
+            auth.autoSync === false || runtime.syncing || Date.now() - runtime.lastPullTime < 30000) return;
+        runTwoWaySync({ silent: true, mode: runtime.dirty ? 'both' : 'pull-only' });
+      }, 60000);
+
       // iPhone 桌面图标从后台切回前台 / 断网恢复联网时，自动拉取合并其他设备的新进度
       document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && runtime.dirty && navigator.onLine) {
+          clearTimeout(runtime.debounceTimer);
+          runTwoWaySync({ silent: true, mode: 'both' });
+        }
         if (document.visibilityState === 'visible' && navigator.onLine) {
           const auth = loadAuthConfig();
-          if (auth.token && auth.autoSync !== false && Date.now() - runtime.lastPullTime > 25000) {
+          if (auth.token && auth.autoSync !== false && (runtime.dirty || Date.now() - runtime.lastPullTime > 3000)) {
             runTwoWaySync({ silent: true, mode: 'both' });
           }
         }
@@ -558,7 +588,9 @@
     notifyLocalChange() {
       if (runtime.applyingRemote) return;
       const auth = loadAuthConfig();
-      if (!auth.token || auth.autoSync === false || !navigator.onLine) return;
+      if (!auth.token || auth.autoSync === false) return;
+      runtime.dirty = true;
+      if (!navigator.onLine) return;
       clearTimeout(runtime.debounceTimer);
       runtime.debounceTimer = setTimeout(() => {
         runTwoWaySync({ silent: true, mode: 'both' });

@@ -2,7 +2,7 @@
 // 支持离线完整运行 + 联网实时合并更新题库
 
 window.MathBank = (function () {
-  const BANK_VERSION = '2026.12.26-v3-325';
+  const BANK_VERSION = '2026.12.27-v4';
 
   const CATEGORIES = {
     all: { id: 'all', name: '全部单元混刷', short: '全部', chapter: '上册综合' },
@@ -671,7 +671,10 @@ window.MathBank = (function () {
   function shuffleOptions(correctText, distractors) {
     const unique = [correctText];
     for (const d of distractors) if (!unique.includes(d)) unique.push(d);
-    while (unique.length < 4) unique.push(`$${randInt(2, 9)}$`);
+    for (let n = randInt(2, 9); unique.length < 4; n++) {
+      const candidate = '$' + n + '$';
+      if (!unique.includes(candidate)) unique.push(candidate);
+    }
     const items = unique.slice(0, 4).map((text, idx) => ({ text, isCorrect: idx === 0 }));
     for (let i = items.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -793,7 +796,7 @@ window.MathBank = (function () {
             `【第二步 · 分子分母同除以 $x$】当 $x \\to +\\infty$ 时 $\\sqrt{x^2} = x$，分母除以 $x$ 得 $\\sqrt{1+\\frac{${a}}{x}} + \\sqrt{1-\\frac{${b}}{x}}$。`,
             `【第三步 · 代入极限求值】当 $x \\to +\\infty$ 时分母趋于 $1 + 1 = 2$，故极限为 $\\frac{${a + b}}{2} = ${ans}$。`
           ],
-          pitfall: '注意分子做减法时 $-(-${b}x) = +${b}x$。'
+          pitfall: `注意分子做减法时 $-(-${b}x) = +${b}x$。`
         };
       }
     ],

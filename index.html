@@ -278,6 +278,14 @@
           <button class="btn btn-ghost" id="btnClearList">清空当前列表</button>
         </div>
       </div>
+      <div class="card" style="margin-bottom:16px">
+        <button class="btn btn-primary" id="reviewDue">复习到期错题</button>
+        <span id="reviewNext" aria-live="polite"></span>
+        <details style="margin-top:12px">
+          <summary>考点正确率（按正确率从低到高排列）</summary>
+          <div id="topicRates"></div>
+        </details>
+      </div>
       <div id="reviewList" class="review-grid"></div>
     </section>
 
@@ -307,7 +315,7 @@
           <div class="btn-row">
             <button class="btn btn-primary" id="btnPullBank">立即联网更新题库</button>
             <button class="btn btn-primary-soft" id="btnAiBatchBank">联网 AI 批量扩充 3 题入库</button>
-            <button class="btn btn-ghost" id="btnClearAiBank" title="清除之前生成的 AI 题目，保留内置 325+ 精准题库与手动录入题">清理旧 AI 题</button>
+            <button class="btn btn-ghost" id="btnClearAiBank" title="清除之前生成的 AI 题目，保留内置题库与手动录入题">清理旧 AI 题</button>
           </div>
           <div class="sync-log" id="syncLog"></div>
         </div>
@@ -471,6 +479,7 @@
   <script src="questions_extra_part2.js"></script>
   <script src="questions_extra_part3.js"></script>
   <script src="cloud_sync.js"></script>
+  <script src="progress.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

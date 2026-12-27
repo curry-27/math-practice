@@ -1,5 +1,6 @@
 // 同济高数上 · 智能刷题学习台（离线+联网实时更新题库、模考、错题收藏、公式速查、AI答疑）
 (function () {
+  const progress = window.MathProgress;
   const STATE_KEY = 'tongji_math_pro_state_v2';
   const AI_KEY = 'tongji_math_pro_ai_v2';
   const ONLINE_BANK_KEY = 'tongji_math_pro_online_bank_v2';
@@ -18,6 +19,8 @@
     wrongBank: [],
     favBank: [],
     notes: {},
+    noteTimes: {},
+    reviews: {},
     weakMap: {},
     seenIds: [],
     onlineBank: {
@@ -50,7 +53,9 @@
       if (Array.isArray(saved.wrongBank)) state.wrongBank = saved.wrongBank.map(q => normalizeQuestionMath(q));
       if (Array.isArray(saved.favBank)) state.favBank = saved.favBank.map(q => normalizeQuestionMath(q));
       if (saved.notes) state.notes = saved.notes;
-      if (Array.isArray(saved.seenIds)) state.seenIds = saved.seenIds.slice(-1500);
+      state.noteTimes = saved.noteTimes || {};
+      state.reviews = saved.reviews || {};
+      if (Array.isArray(saved.seenIds)) state.seenIds = saved.seenIds;
       if (typeof saved.liveAiStream === 'boolean') state.liveAiStream = saved.liveAiStream;
       if (saved.weakMap && typeof saved.weakMap === 'object') {
         const cleanWeak = {};
@@ -82,18 +87,25 @@
   }
 
   function saveState(opts) {
-    localStorage.setItem(
-      STATE_KEY,
-      JSON.stringify({
-        stats: state.stats,
-        wrongBank: state.wrongBank,
-        favBank: state.favBank,
-        notes: state.notes,
-        weakMap: state.weakMap,
-        seenIds: state.seenIds.slice(-1500),
-        liveAiStream: state.liveAiStream
-      })
-    );
+    try {
+      localStorage.setItem(
+        STATE_KEY,
+        JSON.stringify({
+          stats: state.stats,
+          wrongBank: state.wrongBank,
+          favBank: state.favBank,
+          notes: state.notes,
+          noteTimes: state.noteTimes,
+          reviews: state.reviews,
+          seenIds: state.seenIds,
+          weakMap: state.weakMap,
+          liveAiStream: state.liveAiStream
+        })
+      );
+    } catch (error) {
+      alert('当前浏览器无法保存进度，请先在设置中导出 JSON 备份，再检查本地存储空间。');
+      throw error;
+    }
     updateCounters();
     if (!(opts && opts.skipSync) && window.SuiteCloudSync) {
       window.SuiteCloudSync.notifyLocalChange();
@@ -152,7 +164,6 @@
     if (!q || !q.id || String(q.id).startsWith('dyn-')) return;
     if (!state.seenIds.includes(q.id)) {
       state.seenIds.push(q.id);
-      if (state.seenIds.length > 1500) state.seenIds.shift();
     }
   }
 
@@ -165,7 +176,12 @@
       text,
       ok: i === Number(copy.correctIndex)
     }));
-    if (!tagged.some(t => t.ok)) tagged[0].ok = true;
+    if (!progress.valid(copy)) {
+      // 旧存档中的无效选择题仍能查看解析，改用自评避免错误判分。
+      copy.isLong = true;
+      delete copy.options;
+      return copy;
+    }
     for (let i = tagged.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
@@ -399,10 +415,11 @@
     const sub = String(q.subType || '基础题型').replace(/（随机.*?）|（联网新题）/g, '').trim() || '核心题型';
     const key = `${q.category}||${sub}`;
     const cur = state.weakMap[key] || { category: q.category, subType: sub, total: 0, wrong: 0, lastAt: 0 };
-    cur.total += 1;
-    if (!isCorrect) cur.wrong += 1;
-    cur.lastAt = Date.now();
-    state.weakMap[key] = cur;
+    const now = Date.now();
+    state.weakMap[key] = progress.record(cur, window.SuiteCloudSync?.getDeviceId?.() || 'offline', isCorrect, now);
+    if (!isCorrect || state.wrongBank.some(item => item.id === q.id)) {
+      state.reviews[q.id] = progress.schedule(state.reviews[q.id], isCorrect, now);
+    }
   }
 
   function getTopWeakTopics(limit = 3) {
@@ -932,7 +949,6 @@
   function addWrong(q) {
     if (!state.wrongBank.some(item => item.id === q.id)) {
       state.wrongBank.unshift(q);
-      if (state.wrongBank.length > 100) state.wrongBank.pop();
     }
     updateWrongButton();
   }
@@ -954,9 +970,11 @@
     recordTopicResult(q, ok);
     if (ok) {
       state.stats.correct += 1;
+      state.stats.streakAt = Date.now();
       state.stats.streak += 1;
       showSolution('ok', `✓ 回答正确！当前连胜 ${state.stats.streak} 题`);
     } else {
+      state.stats.streakAt = Date.now();
       state.stats.streak = 0;
       addWrong(q);
       showSolution('err', '✗ 答错了，已自动收入错题本，建议看清下方步骤：');
@@ -989,7 +1007,7 @@
       let added = 0;
       const merged = [...(state.onlineBank.questions || [])];
       data.questions.forEach(q => {
-        if (q.id && q.prompt && !existingIds.has(q.id)) {
+        if (progress.valid(q) && !existingIds.has(q.id)) {
           merged.push({ ...q, isOnline: true });
           existingIds.add(q.id);
           added++;
@@ -1097,7 +1115,7 @@
 
     // 重新随机打乱选项并确保正确答案与 answerLatex 完全一致，杜绝 AI 固定选 A 或答案对不上
     let idx = Number(q.correctIndex);
-    if (!Number.isInteger(idx) || idx < 0 || idx > 3) idx = 0;
+    if (!Number.isInteger(idx) || idx < 0 || idx > 3) throw new Error('正确选项编号无效');
     const correctDisplay = `$${ans}$`;
     const distractors = opts.filter((_, i) => i !== idx && cleanAnswerLatex(opts[i]) !== ans);
     if (distractors.length < 3) throw new Error('AI 生成的干扰项与正确答案重复');
@@ -1116,6 +1134,7 @@
 
     baseObj.options = pool.map(p => p.text);
     baseObj.correctIndex = pool.findIndex(p => p.ok);
+    if (!progress.valid(baseObj)) throw new Error('AI 题目存在重复或空白选项');
     return baseObj;
   }
 
@@ -1326,7 +1345,7 @@
     const cfg = getAiConfig();
     const hasAi = navigator.onLine && cfg.apiKey && cfg.apiKey.trim().length > 0;
 
-    // 离线或尚未填 API Key 时，直接走本地 325 题库同考点兜底，确保永远可用
+    // 离线或尚未填 API Key 时，直接走本地题库同考点兜底，确保永远可用
     if (!hasAi) {
       const localSim = pickLocalSimilarQuestion(cur);
       loadQuestion(localSim);
@@ -1552,7 +1571,7 @@
   function startExam() {
     const cat = $('examCategory').value;
     const count = Number($('examCount').value);
-    let pool = getAllStaticPool().filter(q => Array.isArray(q.options) && q.options.length >= 2);
+    let pool = getAllStaticPool().filter(q => Array.isArray(q.options) && progress.valid(normalizeQuestionMath({ ...q })));
     if (cat !== 'all') pool = pool.filter(q => q.category === cat);
 
     // 乱序抽题，优先抽取未做过的新题，不够就用动态随机题补足，并对每题选项重新洗牌
@@ -1660,7 +1679,32 @@
   }
 
   // ==================== 错题与收藏列表 ====================
+  function dueTime(q) {
+    return state.reviews[q.id]?.due || 0;
+  }
+
+  function renderSchedule() {
+    const now = Date.now();
+    const due = state.wrongBank.filter(q => dueTime(q) <= now);
+    const next = state.wrongBank.filter(q => dueTime(q) > now).sort((a,b) => dueTime(a) - dueTime(b))[0];
+    $('reviewDue').disabled = !due.length;
+    $('reviewDue').textContent = '复习到期错题（' + due.length + '）';
+    $('reviewNext').textContent = next ? '下次到期 ' + new Date(dueTime(next)).toLocaleString('zh-CN') : '';
+    const rates = $('topicRates');
+    const topics = Object.values(state.weakMap).filter(t => t.total > 0)
+      .sort((a,b) => b.wrong / b.total - a.wrong / a.total);
+    rates.textContent = topics.length ? '' : '答题后显示各考点的正确率';
+    for (const t of topics) {
+      const row = document.createElement('p');
+      const correct = t.total - t.wrong;
+      row.textContent = [window.MathBank.CATEGORIES[t.category]?.short, t.subType,
+        Math.round(100 * correct / t.total) + '%', '(' + correct + '/' + t.total + ')'].join(' · ');
+      rates.appendChild(row);
+    }
+  }
+
   function renderReviewList() {
+    renderSchedule();
     const list = state.reviewTab === 'wrong' ? state.wrongBank : state.favBank;
     const box = $('reviewList');
     box.innerHTML = '';
@@ -1672,19 +1716,19 @@
     list.forEach(q => {
       const card = document.createElement('div');
       card.className = 'card review-item';
-      const note = state.notes[q.id] ? `<div class="callout callout-info">笔记：${state.notes[q.id]}</div>` : '';
       card.innerHTML = `
         <div class="q-badges">
           <span class="badge badge-primary">${window.MathBank.CATEGORIES[q.category]?.short || '高数'}</span>
           <span class="badge badge-soft">${q.subType || ''}</span>
         </div>
         <div class="rev-prompt"></div>
-        <div><strong>标准答案：</strong>$${cleanAnswerLatex(q.answerLatex)}$</div>
-        ${note}
+        <details><summary>查看标准答案与笔记</summary><div class="rev-answer"></div><div class="rev-note"></div></details>
         <div class="btn-row">
           <button class="btn btn-primary-soft btn-redo">去重刷此题</button>
           <button class="btn btn-ghost btn-del">移除</button>
         </div>`;
+      card.querySelector('.rev-answer').textContent = '$' + cleanAnswerLatex(q.answerLatex) + '$';
+      card.querySelector('.rev-note').textContent = state.notes[q.id] || '';
       card.querySelector('.rev-prompt').innerHTML = formatPromptHtml(q.prompt);
       card.querySelector('.btn-redo').addEventListener('click', () => {
         switchView('practice');
@@ -1859,16 +1903,19 @@
         };
 
         if (!isLong) {
-          const opts = [0, 1, 2, 3].map(i => $(`newQOpt${i}`).value.trim()).filter(Boolean);
-          if (opts.length < 2) return alert('选择题请至少填写 2 个选项（或将题型切换为“主观大题”）。');
+          const fields = [0, 1, 2, 3].map(i => $('newQOpt' + i).value.trim());
+          const selected = Number($('newQCorrect').value);
+          if (!fields[selected]) return alert('请填写选中的正确选项');
+          const opts = fields.filter(Boolean);
           q.options = opts;
-          q.correctIndex = Math.min(Number($('newQCorrect').value) || 0, opts.length - 1);
+          q.correctIndex = fields.slice(0, selected).filter(Boolean).length;
           q.answerLatex = ansRaw || opts[q.correctIndex].replace(/^\$+|\$+$/g, '');
         } else {
           q.answerLatex = ansRaw || '\\text{见下方详细解析}';
         }
 
         normalizeQuestionMath(q);
+        if (!progress.valid(q)) return alert('请填写至少两个不同的选项，并检查正确答案');
         state.onlineBank.questions.unshift(q);
         state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
         saveOnlineBank();
@@ -1976,6 +2023,7 @@
     $('btnMarkRight').addEventListener('click', () => {
       state.stats.total += 1;
       state.stats.correct += 1;
+      state.stats.streakAt = Date.now();
       state.stats.streak += 1;
       markQuestionSeen(state.currentQ);
       recordTopicResult(state.currentQ, true);
@@ -1987,6 +2035,7 @@
 
     $('btnMarkWrong').addEventListener('click', () => {
       state.stats.total += 1;
+      state.stats.streakAt = Date.now();
       state.stats.streak = 0;
       markQuestionSeen(state.currentQ);
       recordTopicResult(state.currentQ, false);
@@ -1999,6 +2048,7 @@
 
     $('btnSaveNote').addEventListener('click', () => {
       if (!state.currentQ) return;
+      state.noteTimes[state.currentQ.id] = Date.now();
       state.notes[state.currentQ.id] = $('noteInput').value.trim();
       saveState();
       alert('笔记已保存！');
@@ -2075,6 +2125,13 @@
       state.reviewTab = btn.dataset.list;
       renderReviewList();
     });
+    $('reviewDue').addEventListener('click', () => {
+      const q = state.wrongBank.filter(q => dueTime(q) <= Date.now()).sort((a,b) => dueTime(a) - dueTime(b))[0];
+      if (!q) return renderSchedule();
+      switchView('practice');
+      loadQuestion(q);
+    });
+    setInterval(() => { if (state.view === 'review') renderSchedule(); }, 30000);
     $('btnExportMd').addEventListener('click', exportReviewMarkdown);
     $('btnClearList').addEventListener('click', () => {
       if (!confirm('确认清空当前列表吗？')) return;
@@ -2112,7 +2169,7 @@
         state.onlineBank.questions = state.onlineBank.questions.filter(q => !q.isAiGenerated);
         const removed = before - state.onlineBank.questions.length;
         saveOnlineBank();
-        $('syncLog').textContent = removed > 0 ? `已清理 ${removed} 道旧 AI 生成题，内置 325 题与手动录入题均完整保留。` : '当前题库中没有需要清理的 AI 生成题。';
+        $('syncLog').textContent = removed > 0 ? `已清理 ${removed} 道旧 AI 生成题，内置题库与手动录入题均完整保留。` : '当前题库中没有需要清理的 AI 生成题。';
       });
     }
     $('btnSaveAi').addEventListener('click', () => {
@@ -2166,6 +2223,9 @@
         wrongBank: state.wrongBank,
         favBank: state.favBank,
         notes: state.notes,
+        noteTimes: state.noteTimes,
+        reviews: state.reviews,
+        seenIds: state.seenIds,
         weakMap: state.weakMap,
         onlineBank: state.onlineBank
       };
@@ -2181,7 +2241,12 @@
           if (d.stats) state.stats = d.stats;
           if (Array.isArray(d.wrongBank)) state.wrongBank = d.wrongBank;
           if (Array.isArray(d.favBank)) state.favBank = d.favBank;
-          if (d.notes) state.notes = d.notes;
+          if (d.notes) {
+            state.notes = d.notes;
+            state.noteTimes = d.noteTimes || {};
+          }
+          if (d.reviews) state.reviews = d.reviews;
+          if (Array.isArray(d.seenIds)) state.seenIds = d.seenIds;
           if (d.weakMap) state.weakMap = d.weakMap;
           if (d.onlineBank) state.onlineBank = d.onlineBank;
           saveState(); saveOnlineBank();
@@ -2192,7 +2257,7 @@
     });
     $('btnResetStats').addEventListener('click', () => {
       if (!confirm('确认重置做题统计（已刷数、正确率、连胜）吗？')) return;
-      state.stats = { total: 0, correct: 0, streak: 0 };
+      state.stats = { total: 0, correct: 0, streak: 0, streakAt: Date.now() };
       saveState();
     });
 
@@ -2240,6 +2305,9 @@
             favBank: state.favBank || [],
             _trFav: H.prepareLocalListTrack(meta, 'fav', state.favBank || [], q => q && q.id),
             notes: state.notes || {},
+            noteTimes: state.noteTimes,
+            reviews: state.reviews,
+            seenIds: state.seenIds,
             weakMap: state.weakMap || {},
             onlineBank: state.onlineBank || { questions: [] }
           };
@@ -2249,37 +2317,16 @@
           const rs = remote.stats || {};
           const tot = H.mergeCounter(meta, 'total', state.stats.total, remote._cntTotal, rs.total);
           const cor = Math.min(tot, H.mergeCounter(meta, 'correct', state.stats.correct, remote._cntCorrect, rs.correct));
-          state.stats = {
-            total: tot,
-            correct: cor,
-            streak: Math.max(state.stats.streak || 0, rs.streak || 0)
-          };
+          state.stats.total = tot;
+          state.stats.correct = cor;
+          const currentId = state.currentQ?.id;
+          const unchanged = $('noteInput').value === (state.notes[currentId] || '');
+          progress.merge(state, remote);
+          if (unchanged && currentId) $('noteInput').value = state.notes[currentId] || '';
           state.wrongBank = H.mergeTrackedList(meta, 'wrong', state.wrongBank || [], remote.wrongBank || [], remote._trWrong, q => q && q.id)
-            .slice(0, 150)
             .map(q => normalizeQuestionMath(q));
           state.favBank = H.mergeTrackedList(meta, 'fav', state.favBank || [], remote.favBank || [], remote._trFav, q => q && q.id)
-            .slice(0, 150)
             .map(q => normalizeQuestionMath(q));
-          state.notes = Object.assign({}, remote.notes || {}, state.notes || {});
-          if (remote.weakMap && typeof remote.weakMap === 'object') {
-            Object.keys(remote.weakMap).forEach(k => {
-              const loc = state.weakMap[k];
-              const rem = remote.weakMap[k];
-              if (rem && typeof rem === 'object' && rem.category) {
-                if (!loc || typeof loc !== 'object') {
-                  state.weakMap[k] = { ...rem };
-                } else {
-                  state.weakMap[k] = {
-                    category: loc.category || rem.category,
-                    subType: loc.subType || rem.subType,
-                    total: Math.max(Number(loc.total) || 0, Number(rem.total) || 0),
-                    wrong: Math.max(Number(loc.wrong) || 0, Number(rem.wrong) || 0),
-                    lastAt: Math.max(Number(loc.lastAt) || 0, Number(rem.lastAt) || 0)
-                  };
-                }
-              }
-            });
-          }
           if (remote.onlineBank && Array.isArray(remote.onlineBank.questions)) {
             const seen = new Set((state.onlineBank.questions || []).map(q => q && q.id));
             remote.onlineBank.questions.forEach(q => {
