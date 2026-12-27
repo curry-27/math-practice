@@ -11,6 +11,7 @@
     difficulty: 'all',
     mode: 'choice',
     dynamicEnabled: true,
+    liveAiStream: true,
     currentQ: null,
     answered: false,
     stats: { total: 0, correct: 0, streak: 0 },
@@ -18,6 +19,7 @@
     favBank: [],
     notes: {},
     weakMap: {},
+    seenIds: [],
     onlineBank: {
       version: window.MathBank.BANK_VERSION,
       lastSync: '',
@@ -45,15 +47,25 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
       if (saved.stats) state.stats = { total: 0, correct: 0, streak: 0, ...saved.stats };
-      if (Array.isArray(saved.wrongBank)) state.wrongBank = saved.wrongBank;
-      if (Array.isArray(saved.favBank)) state.favBank = saved.favBank;
+      if (Array.isArray(saved.wrongBank)) state.wrongBank = saved.wrongBank.map(q => normalizeQuestionMath(q));
+      if (Array.isArray(saved.favBank)) state.favBank = saved.favBank.map(q => normalizeQuestionMath(q));
       if (saved.notes) state.notes = saved.notes;
-      if (saved.weakMap && typeof saved.weakMap === 'object') state.weakMap = saved.weakMap;
+      if (Array.isArray(saved.seenIds)) state.seenIds = saved.seenIds.slice(-1500);
+      if (typeof saved.liveAiStream === 'boolean') state.liveAiStream = saved.liveAiStream;
+      if (saved.weakMap && typeof saved.weakMap === 'object') {
+        const cleanWeak = {};
+        Object.keys(saved.weakMap).forEach(k => {
+          const v = saved.weakMap[k];
+          if (v && typeof v === 'object' && v.category) cleanWeak[k] = v;
+        });
+        state.weakMap = cleanWeak;
+      }
     } catch (_) {}
 
     try {
       const ob = JSON.parse(localStorage.getItem(ONLINE_BANK_KEY) || '{}');
       if (Array.isArray(ob.questions)) {
+        ob.questions = ob.questions.map(q => normalizeQuestionMath(q));
         state.onlineBank = { ...state.onlineBank, ...ob };
       }
     } catch (_) {}
@@ -66,6 +78,7 @@
     $('aiModel').value = ai.model || 'gemini-3.8-flash';
     $('aiApiKey').value = ai.apiKey || '';
     $('remoteBankUrl').value = state.onlineBank.sourceUrl || './remote_bank_sample.json';
+    if ($('chkLiveAi')) $('chkLiveAi').checked = state.liveAiStream;
   }
 
   function saveState(opts) {
@@ -76,7 +89,9 @@
         wrongBank: state.wrongBank,
         favBank: state.favBank,
         notes: state.notes,
-        weakMap: state.weakMap
+        weakMap: state.weakMap,
+        seenIds: state.seenIds.slice(-1500),
+        liveAiStream: state.liveAiStream
       })
     );
     updateCounters();
@@ -129,6 +144,253 @@
     $('syncLastTime').textContent = state.onlineBank.lastSync || '尚未同步';
     $('bankMetaInfo').textContent = `题库 ${poolSize} 题 · 版本 ${state.onlineBank.version}`;
     updateWeakBanner();
+    updateLiveStreamBadge();
+  }
+
+  // ==================== 防背答案：选项乱序 + 已做去重 + 后台实时 AI 新题流 ====================
+  function markQuestionSeen(q) {
+    if (!q || !q.id || String(q.id).startsWith('dyn-')) return;
+    if (!state.seenIds.includes(q.id)) {
+      state.seenIds.push(q.id);
+      if (state.seenIds.length > 1500) state.seenIds.shift();
+    }
+  }
+
+  // 每次加载选择题时随机打乱 A/B/C/D 选项顺序（同步重映射 correctIndex），彻底杜绝死记硬背选项字母
+  function shuffleQuestionOptions(q) {
+    if (!q || typeof q !== 'object') return q;
+    const copy = normalizeQuestionMath({ ...q });
+    if (!Array.isArray(copy.options) || copy.options.length < 2) return copy;
+    const tagged = copy.options.map((text, i) => ({
+      text,
+      ok: i === Number(copy.correctIndex)
+    }));
+    if (!tagged.some(t => t.ok)) tagged[0].ok = true;
+    for (let i = tagged.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+    }
+    copy.options = tagged.map(t => t.text);
+    copy.correctIndex = tagged.findIndex(t => t.ok);
+    return copy;
+  }
+
+  // 各单元细分命题角度池（让后台实时 AI 轮换全新题型与陷阱，绝不反复出同一种套路题）
+  const LIVE_TOPIC_POOL = {
+    limit: [
+      '泰勒展开求高阶 0/0 极限（含差式抵消如 tan x - sin x、e^x - 1 - x、ln(1+x) - x）',
+      '变上限积分结合洛必达法则与等价无穷小求极限',
+      '1^∞ 型幂指函数极限 u(x)^{v(x)}',
+      '根式差有理化 ∞ - ∞ 型或分式通分极限',
+      '已知极限值反求分子或分母中的未知常数 a, b',
+      '分段函数或含绝对值/取整函数的左右极限与间断点类型判别',
+      '夹逼准则或定积分定义求 n 项和数列极限'
+    ],
+    derivative: [
+      '有理分式或含根式/指数曲线的水平、铅直与斜渐近线总条数（含分子分母约分陷阱）',
+      '隐函数方程在指定点处的一阶导数或切线方程',
+      '参数方程确定函数的一阶导数与二阶导数 d^2y/dx^2',
+      '对数求导法求幂指函数 y = u(x)^{v(x)} 或连乘根式导数',
+      '莱布尼茨公式或泰勒系数法求高阶导数 f^{(n)}(0)',
+      '罗尔定理、拉格朗日中值定理条件判别或求中值 ξ',
+      '函数单调区间、极值点判别或三次/指数复合曲线的凹凸区间与拐点坐标'
+    ],
+    indefinite: [
+      '第一类换元凑微分（含 ln x、arctan x、arcsin x、e^{ax}、三角复合）',
+      '分部积分法（x^n ln x、x arctan x、x e^{ax} 或 e^x sin x 循环积分）',
+      '有理真分式部分分式裂项积分',
+      '根式代换（如含 √x 或 √(e^x - 1)）化有理函数积分',
+      '三角函数降幂与奇偶次幂凑微分（sin^3 x cos^2 x、tan^3 x、sec^4 x 等）'
+    ],
+    definite: [
+      '上下限均含 x 的双变限积分复合求导 F\'(x)',
+      '对称区间 [-a, a] 奇偶性消项结合半圆几何意义求定积分',
+      '区间再现换元 x = π/2 - t 或华里士点火公式综合定积分',
+      '定积分分部积分（含 ln x、arctan x 或 x sin x）',
+      '无穷区间反常积分或瑕积分收敛性及求值',
+      '两条曲线围成平面图形面积或绕 x 轴/绕 y 轴（柱壳法）旋转体体积'
+    ],
+    ode: [
+      '可分离变量微分方程初值问题',
+      '齐次微分方程 y\' = φ(y/x) 令 u = y/x 求解',
+      '一阶线性非齐次微分方程 y\' + P(x)y = Q(x) 积分因子法初值问题',
+      '可降阶二阶微分方程（y\'\' = f(x, y\') 不显含 y 型）',
+      '二阶常系数齐次线性方程（相异实根、二重根或共轭复根）初值问题',
+      '二阶常系数非齐次线性微分方程特解求解或待定系数形式（含共振重数 k=1,2）'
+    ],
+    proof: [
+      '构造乘积或指数辅助函数 g(x)=e^{kx}f(x) 或 x^n f(x) 用罗尔定理证导数等式',
+      '积分中值定理结合罗尔定理或拉格朗日中值定理的双中值证明题',
+      '利用单调性或二阶导凹凸性证明经典超越不等式',
+      '带拉格朗日余项的二阶泰勒公式在端点展开证明二阶导不等式',
+      '变上限积分辅助函数证明定积分不等式或存在零点'
+    ],
+    application: [
+      '平面曲线切线与坐标轴围成图形的面积及绕轴旋转体体积最值问题',
+      '容器中液体抽出桶口变力做功微元法应用大题',
+      '牛顿冷却定律、药物静脉输液代谢稳态或 RC 电路一阶线性微分方程建模',
+      '高空跳伞空气阻力终端速度或火箭运动物理建模大题',
+      '游戏开发有效生命值/技能冷却收益曲线或 AI 梯度下降学习率收敛建模'
+    ]
+  };
+
+  let livePrefetchInFlight = false;
+  let livePrefetchLastAt = 0;
+  let livePrefetchCooldownUntil = 0;
+
+  function getUnseenAiQuestions(cat = state.category, diff = state.difficulty) {
+    const seen = new Set(state.seenIds || []);
+    return (state.onlineBank.questions || []).filter(q => {
+      if (!q || !q.isAiGenerated || seen.has(q.id) || state.recentIds.includes(q.id)) return false;
+      if (state.currentQ && q.id === state.currentQ.id) return false;
+      if (cat !== 'all' && q.category !== cat) return false;
+      if (diff !== 'all' && q.difficulty !== diff) return false;
+      return true;
+    });
+  }
+
+  function updateLiveStreamBadge() {
+    const el = $('liveStreamStatus');
+    if (!el) return;
+    if ($('chkLiveAi')) $('chkLiveAi').checked = state.liveAiStream;
+    const cfg = getAiConfig();
+    const hasKey = Boolean(cfg.apiKey && cfg.apiKey.trim());
+    el.classList.toggle('fetching', livePrefetchInFlight);
+
+    if (livePrefetchInFlight) {
+      el.textContent = '⚡ 后台正在实时接入新题...';
+      return;
+    }
+    const unseenAi = getUnseenAiQuestions().length;
+    if (state.liveAiStream && hasKey && navigator.onLine) {
+      el.textContent = unseenAi > 0 ? `⚡ 实时新题已就绪 ${unseenAi} 题` : '⚡ 实时新题待命（点此补题）';
+    } else if (state.liveAiStream && !hasKey) {
+      el.textContent = '未刷优先 · 填Key可自动产新题';
+    } else {
+      el.textContent = '未刷优先 · 选项自动乱序';
+    }
+  }
+
+  // 后台无感预取实时 AI 新题（做当前题时静默补货到题库，点下一题零等待秒出全新题！）
+  async function maybePrefetchLiveAiQuestions(forceManual = false) {
+    if (!state.liveAiStream && !forceManual) return;
+    if (!navigator.onLine || livePrefetchInFlight) return;
+    const cfg = getAiConfig();
+    const hasKey = Boolean(cfg.apiKey && cfg.apiKey.trim());
+    if (!hasKey) {
+      if (forceManual) {
+        switchView('sync');
+        alert('在「联网与题库」填入你的 Gemini API Key 后，开启「⚡ 实时接入新题」即可在你做题时后台源源不断自动生成全新题目！');
+      }
+      updateLiveStreamBadge();
+      return;
+    }
+    const now = Date.now();
+    if (!forceManual) {
+      if (now < livePrefetchCooldownUntil) return;
+      if (now - livePrefetchLastAt < 6500) return;
+      if (getUnseenAiQuestions().length >= 3) {
+        updateLiveStreamBadge();
+        return;
+      }
+    }
+
+    const reqCat = state.category;
+    const reqDiff = state.difficulty;
+    const isLongCat = reqCat === 'proof' || reqCat === 'application';
+    const validCalcCats = ['limit', 'derivative', 'indefinite', 'definite', 'ode'];
+    const pickRandom = arr => arr[Math.floor(Math.random() * arr.length)];
+
+    livePrefetchInFlight = true;
+    updateLiveStreamBadge();
+
+    try {
+      const recentPrompts = getAllStaticPool()
+        .slice(0, 8)
+        .map(q => String(q.prompt || '').replace(/<[^>]+>/g, '').slice(0, 48))
+        .filter(Boolean);
+
+      if (isLongCat) {
+        const catName = window.MathBank.CATEGORIES[reqCat].name;
+        const seedTopic = pickRandom(LIVE_TOPIC_POOL[reqCat]);
+        const targetDiff = reqDiff === 'all' ? '提高' : reqDiff;
+        const sys = [
+          '你是严谨的同济大学《高等数学》（上册）期末与考研命题组长。',
+          '【任务】按指定考点方向，全新原创命制 1 道高质量主观大题（禁止照搬教材烂大街原题，更换全新函数结构、系数或现实建模背景）。',
+          '【绝对规则1】必须先在 derivation 中完整严谨推导并核验无误，再写 steps 和 answerLatex（不含 $）。严禁出现“哎呀、算错了、不对”等自言自语！',
+          '【绝对规则2】steps 必须包含 3~4 步零跳步采分点（以【采分点1 · ...】【采分点2 · ...】开头），不用 # 或 **；所有 LaTeX 反斜杠双写。',
+          '【绝对规则3】prompt、steps、hint、pitfall 中的每一个数学式子、极限、积分、变量与等式都必须用成对的 $...$ 包裹，严禁裸写未加 $ 的 LaTeX 代码！',
+          '只输出合法 JSON：{"subType":"具体考点","difficulty":"' + targetDiff + '","prompt":"【大题】完整题干（公式用$包裹）","derivation":"内部严谨演算","steps":["【采分点1 · ...】（公式用$包裹）","【采分点2 · ...】...","【采分点3 · ...】..."],"answerLatex":"核心结论纯LaTeX不含$","hint":"一句切入点（公式用$包裹）","pitfall":"一句易错点（公式用$包裹）"}'
+        ].join('\n');
+        const raw = await callAI([
+          { role: 'system', content: sys },
+          {
+            role: 'user',
+            content: `所属模块：${catName}\n本次指定创新考点：${seedTopic}\n要求难度：${targetDiff}\n近期已出过需避开的题干：\n- ${recentPrompts.slice(0, 5).join('\n- ')}\n\n请命制 1 道全新的高质量大题！`
+          }
+        ], 0.35);
+        const parsed = safeParseMathJSON(raw, false);
+        const cleanQ = sanitizeAiQuestion(parsed, reqCat, true);
+        state.onlineBank.questions.unshift(cleanQ);
+        state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
+        saveOnlineBank();
+      } else {
+        const cat1 = reqCat === 'all' ? pickRandom(validCalcCats) : reqCat;
+        let cat2 = reqCat === 'all' ? pickRandom(validCalcCats) : reqCat;
+        if (reqCat === 'all' && cat2 === cat1) cat2 = validCalcCats[(validCalcCats.indexOf(cat1) + 2) % validCalcCats.length];
+        const topic1 = pickRandom(LIVE_TOPIC_POOL[cat1]);
+        let topic2 = pickRandom(LIVE_TOPIC_POOL[cat2]);
+        if (topic2 === topic1) topic2 = LIVE_TOPIC_POOL[cat2][(LIVE_TOPIC_POOL[cat2].indexOf(topic1) + 1) % LIVE_TOPIC_POOL[cat2].length];
+        const diff1 = reqDiff === 'all' ? '基础' : reqDiff;
+        const diff2 = reqDiff === 'all' ? '提高' : reqDiff;
+
+        const sys = [
+          '你是严谨的同济大学《高等数学》（上册）期末与考研命题组长。请严格输出长度为 2 的合法 JSON 数组。',
+          '【任务】严格按用户指定的 2 个细分考点，原创命制 2 道全新的 4 选项单选题（必须使用新颖的数字/函数组合，避开已被刷烂的老题，让人无法靠背答案做题！）。',
+          '【绝对规则1 · 先算后出选项】每道题必须先写 prompt 和 derivation（完整演算并求导或代回验算 100% 精确），最后才写 steps、answerLatex（不含$）和 options！严禁出现“哎呀、算错了、不对”等草稿话！',
+          '【绝对规则2 · 零跳步解析】steps 必须包含 3~4 步同济风格零跳步推导（以【第一步 · ...】【第二步 · ...】【第三步 · ...】开头），不用 # 或 **；所有 LaTeX 反斜杠双写。',
+          '【绝对规则3 · 所有公式必须加 $】prompt、steps、hint、pitfall 中的所有数学公式、极限、分式、上下标、变量与等式必须全部用成对的 $...$ 包裹，严禁裸写未加 $ 的 LaTeX 代码！',
+          '每项字段顺序：{"category":"limit/derivative/indefinite/definite/ode","subType":"具体考点","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部完整计算与验算","steps":["【第一步 · ...】（公式用$包裹）","【第二步 · ...】...","【第三步 · ...】..."],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$高迷惑干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句提示（公式用$包裹）","pitfall":"一句易错点（公式用$包裹）"}'
+        ].join('\n');
+
+        const raw = await callAI([
+          { role: 'system', content: sys },
+          {
+            role: 'user',
+            content:
+              `第 1 题要求：category="${cat1}"，难度="${diff1}"，命题考点="${topic1}"\n` +
+              `第 2 题要求：category="${cat2}"，难度="${diff2}"，命题考点="${topic2}"\n` +
+              `请避开以下近期已做题干（不要出函数结构雷同的题）：\n- ${recentPrompts.slice(0, 6).join('\n- ')}`
+          }
+        ], 0.3);
+
+        const arr = safeParseMathJSON(raw, true);
+        if (Array.isArray(arr)) {
+          let added = 0;
+          arr.forEach((item, idx) => {
+            try {
+              const cleanQ = sanitizeAiQuestion(item, idx === 0 ? cat1 : cat2, false);
+              state.onlineBank.questions.unshift(cleanQ);
+              added++;
+            } catch (_) {}
+          });
+          if (added > 0) {
+            state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
+            saveOnlineBank();
+          }
+        }
+      }
+      livePrefetchLastAt = Date.now();
+    } catch (e) {
+      // 后台静默失败时自动冷却 45 秒，绝不弹窗打断用户做题（仅在手动点击状态徽章时提示）
+      livePrefetchCooldownUntil = Date.now() + 45000;
+      if (forceManual) {
+        alert('实时补新题暂未成功：' + e.message);
+      }
+    } finally {
+      livePrefetchInFlight = false;
+      updateLiveStreamBadge();
+    }
   }
 
   // ==================== 智能薄弱点追踪与富文本数学渲染 ====================
@@ -206,10 +468,163 @@
     }
   }
 
-  // 安全渲染 AI 返回的 Markdown + LaTeX（彻底消除界面里难看的 ###、**、*、--- 原始符号）
+  // 修复单反斜杠 LaTeX 在旧 JSON 解析中被吞成控制符（\f \b \t \r）的情况
+  function repairLatexEscapes(str) {
+    return String(str == null ? '' : str)
+      .replace(/\x0c(rac|orall|lat|rown)/g, '\\f$1')
+      .replace(/\x08(eta|egin|inom|ar|ig|igl|igr)/g, '\\b$1')
+      .replace(/\t(o\b|an\b|anh\b|heta\b|au\b|imes\b|ext\b|extbf\b|riangle\b|ilde\b|op\b)/g, '\\t$1')
+      .replace(/\r(ight\b|ightarrow\b|ho\b|angle\b|floor\b|ceil\b)/g, '\\r$1');
+  }
+
+  // 自动识别并修复未加 $...$ 包裹的裸露 LaTeX 公式（例如中文解析里直接出现 \lim、\frac、\to、x^2 - 4x = 0 等）
+  function normalizeMathText(raw) {
+    if (raw == null) return '';
+    let s = repairLatexEscapes(raw);
+    if (!s) return s;
+
+    // 统一将 \[...\] 与 \(...\) 转为 $$...$$ 与 $...$
+    s = s
+      .replace(/\\\[([\s\S]*?)\\\]/g, (_, m) => '$$' + m + '$$')
+      .replace(/\\\(([\s\S]*?)\\\)/g, (_, m) => '$' + m + '$');
+
+    // 拆分已有的 $$...$$、$...$ 及 HTML 标签，绝不破坏已正确包裹的公式
+    const tokenRe = /(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|<\/?[a-zA-Z][^>]*>)/g;
+    const parts = s.split(tokenRe);
+
+    const isLikelyMathSpan = cand => {
+      const t = cand.trim();
+      if (!t || /https?:\/\//i.test(t)) return false;
+      if (/\\[a-zA-Z]+/.test(t)) return true;
+      if (/\^/.test(t) || /[a-zA-Z0-9)]\s*_\s*(\{[^{}]+\}|[a-zA-Z0-9])/.test(t)) return true;
+      if (/[=<>≤≥≠]/.test(t) && /[a-zA-Z0-9]/.test(t)) return true;
+      if (
+        /\b[fFgGhHyY]\s*'+/.test(t) ||
+        /\b[fFgGhH]\s*\([a-zA-Z0-9+\-*/^_,\s]+\)/.test(t) ||
+        /\bd[xyuvt]\s*\/\s*d[xyuvt]\b/.test(t)
+      ) {
+        return true;
+      }
+      return false;
+    };
+
+    const isValidStandaloneTex = str => {
+      if (/[\^_]\s*$/.test(str)) return false;
+      let depth = 0;
+      for (let i = 0; i < str.length; i++) {
+        if (str[i] === '\\') {
+          i++;
+          continue;
+        }
+        if (str[i] === '{') depth++;
+        else if (str[i] === '}') {
+          depth--;
+          if (depth < 0) return false;
+        }
+      }
+      if (depth !== 0) return false;
+      const lefts = (str.match(/\\left\b/g) || []).length;
+      const rights = (str.match(/\\right\b/g) || []).length;
+      return lefts === rights;
+    };
+
+    const countChar = (str, ch) => {
+      let c = 0;
+      for (let i = 0; i < str.length; i++) if (str[i] === ch) c++;
+      return c;
+    };
+
+    const candRe = /(?:\\text\{[^{}]*\}|\\[a-zA-Z]+|\\[,;!%{}| ]|[a-zA-Z0-9^_+\-*/=<>|!'(),.\[\]{}:;\s])+/g;
+
+    for (let idx = 0; idx < parts.length; idx++) {
+      const seg = parts[idx];
+      if (!seg || seg.startsWith('$') || seg.startsWith('<')) continue;
+      if (!/[\\^_=<>']|\b[fFgGhHyY]\s*\(/.test(seg)) continue;
+
+      parts[idx] = seg.replace(candRe, match => {
+        let start = 0;
+        let end = match.length;
+        while (start < end && /[\s,.;:?!]/.test(match[start])) start++;
+        while (end > start && /[\s,.;:?!]/.test(match[end - 1]) && (end < 2 || match[end - 2] !== '\\')) end--;
+        if (start >= end) return match;
+
+        let core = match.slice(start, end);
+        let numPrefix = '';
+        const leadNum = core.match(/^(\(\d+\)\s*|\d+\.\s+)/);
+        if (leadNum) {
+          numPrefix = leadNum[1];
+          core = core.slice(numPrefix.length);
+        }
+
+        let trailSuffix = '';
+        while (
+          core.endsWith(')') &&
+          countChar(core, '(') + countChar(core, '[') < countChar(core, ')') + countChar(core, ']')
+        ) {
+          trailSuffix = ')' + trailSuffix;
+          core = core.slice(0, -1);
+        }
+        let extraLead = '';
+        while (
+          core.startsWith('(') &&
+          countChar(core, '(') + countChar(core, '[') > countChar(core, ')') + countChar(core, ']')
+        ) {
+          extraLead += '(';
+          core = core.slice(1);
+        }
+
+        const coreTrim = core.trim();
+        if (!coreTrim || !isLikelyMathSpan(coreTrim) || !isValidStandaloneTex(coreTrim)) {
+          return match;
+        }
+        const firstPos = core.indexOf(coreTrim);
+        const leadWs = core.slice(0, firstPos);
+        const tailWs = core.slice(firstPos + coreTrim.length);
+        // 顺带将多余双层下标花括号 \lim_{{x \to 0}} 精简为标准单层
+        const cleanCore = coreTrim.replace(/_\{\{([^{}]+)\}\}/g, '_{$1}').replace(/\^\{\{([^{}]+)\}\}/g, '^{$1}');
+        return (
+          match.slice(0, start) +
+          numPrefix +
+          extraLead +
+          leadWs +
+          '$' +
+          cleanCore +
+          '$' +
+          tailWs +
+          trailSuffix +
+          match.slice(end)
+        );
+      });
+    }
+
+    return parts.join('');
+  }
+
+  function normalizeQuestionMath(q) {
+    if (!q || typeof q !== 'object') return q;
+    if (q.prompt) q.prompt = normalizeMathText(q.prompt);
+    if (Array.isArray(q.steps)) q.steps = q.steps.map(s => normalizeMathText(s));
+    if (q.hint) q.hint = normalizeMathText(q.hint);
+    if (q.pitfall) q.pitfall = normalizeMathText(q.pitfall);
+    if (Array.isArray(q.options)) q.options = q.options.map(o => normalizeMathText(o));
+    if (q.answerLatex) q.answerLatex = cleanAnswerLatex(q.answerLatex);
+    return q;
+  }
+
+  function formatPromptHtml(text) {
+    return normalizeMathText(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/&lt;br\s*\/?&gt;/gi, '<br/>')
+      .replace(/&lt;(\/?strong)&gt;/gi, '<$1>')
+      .replace(/\n/g, '<br/>');
+  }
+
+  // 安全渲染 AI 返回的 Markdown + LaTeX（彻底消除界面里难看的 ###、**、*、--- 原始符号与裸露公式源码）
   function renderRichTextWithMath(container, rawText) {
     const mathTokens = [];
-    let safe = String(rawText || '');
+    let safe = normalizeMathText(rawText || '');
     // 1. 先保护所有 $$...$$ 和 $...$ 数学公式，避免公式内的 * 或 _ 被当作 Markdown 处理
     safe = safe.replace(/\$\$[\s\S]*?\$\$/g, m => {
       mathTokens.push(m);
@@ -304,7 +719,9 @@
       window.renderMathInElement(target, {
         delimiters: [
           { left: '$$', right: '$$', display: true },
-          { left: '$', right: '$', display: false }
+          { left: '\\[', right: '\\]', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false }
         ],
         throwOnError: false
       });
@@ -331,27 +748,54 @@
   // ==================== 刷题引擎 ====================
   function pickNextQuestion() {
     const isLongCat = state.category === 'proof' || state.category === 'application';
-    if (!isLongCat && state.dynamicEnabled && state.difficulty !== '提高' && Math.random() < 0.35) {
-      return window.MathBank.generateDynamicQuestion(state.category);
+    const seen = new Set(state.seenIds || []);
+
+    // 1. 若开启了「⚡ 实时接入新题」且缓冲池中已有未刷过的 AI 全新题，优先穿插奉上（零等待）
+    if (state.liveAiStream) {
+      const unseenAi = getUnseenAiQuestions();
+      if (unseenAi.length > 0 && Math.random() < 0.65) {
+        const chosenAi = unseenAi[Math.floor(Math.random() * unseenAi.length)];
+        state.recentIds.push(chosenAi.id);
+        if (state.recentIds.length > 120) state.recentIds.shift();
+        return chosenAi;
+      }
     }
 
+    // 2. 筛选当前单元与难度下的本地+联网题池，并优先挑出【从未做过】的新题
     let pool = getAllStaticPool();
     if (state.category !== 'all') pool = pool.filter(q => q.category === state.category);
     if (state.difficulty !== 'all') pool = pool.filter(q => q.difficulty === state.difficulty);
+
+    const unseenStatic = pool.filter(q => !seen.has(q.id) && !state.recentIds.includes(q.id));
+
+    // 3. 动态随机参数新题引擎（现已同时支持「基础」与「提高」难度！静态未刷题越少，动态新题比例越高）
+    if (!isLongCat && state.dynamicEnabled) {
+      const dynProb = unseenStatic.length === 0 ? 0.82 : unseenStatic.length < 10 ? 0.55 : 0.38;
+      if (Math.random() < dynProb) {
+        return window.MathBank.generateDynamicQuestion(state.category, state.difficulty);
+      }
+    }
+
     if (pool.length === 0) {
       if (isLongCat) {
         pool = getAllStaticPool().filter(q => q.category === state.category);
       } else {
-        return window.MathBank.generateDynamicQuestion(state.category);
+        return window.MathBank.generateDynamicQuestion(state.category, state.difficulty);
       }
     }
 
-    const fresh = pool.filter(q => !state.recentIds.includes(q.id));
-    const candidates = fresh.length ? fresh : pool;
+    // 4. 严格遵循：未做过的新题 > 非近期题 > 全池兜底
+    let candidates = unseenStatic;
+    if (candidates.length === 0) {
+      const notRecent = pool.filter(q => !state.recentIds.includes(q.id));
+      candidates = notRecent.length ? notRecent : pool;
+    }
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
 
     state.recentIds.push(chosen.id);
-    if (state.recentIds.length > Math.max(3, Math.floor(pool.length * 0.6))) state.recentIds.shift();
+    if (state.recentIds.length > Math.max(5, Math.min(180, Math.floor(pool.length * 0.75)))) {
+      state.recentIds.shift();
+    }
     return chosen;
   }
 
@@ -362,7 +806,9 @@
 
   function loadQuestion(q, opts = {}) {
     const recordHistory = opts.recordHistory !== false;
-    const nextQ = q || pickNextQuestion();
+    const rawNext = q || pickNextQuestion();
+    // 新抽到的题目每次自动打乱 A/B/C/D 选项顺序（按「← 上一题」回看历史时保持刚才看到的选项顺序不变）
+    const nextQ = recordHistory ? shuffleQuestionOptions(rawNext) : normalizeQuestionMath(rawNext);
     if (recordHistory) {
       if (state.historyIndex < state.history.length - 1) {
         state.history = state.history.slice(0, state.historyIndex + 1);
@@ -389,8 +835,8 @@
     if ($('qVariantTag')) $('qVariantTag').classList.toggle('hidden', !cur.isVariant);
     $('qOnlineTag').classList.toggle('hidden', !(cur.isOnline || cur.isAiGenerated));
 
-    $('qPrompt').innerHTML = cur.prompt.replace(/\n/g, '<br/>');
-    $('hintContent').textContent = cur.hint || '先判断所属题型，再套用公式。';
+    $('qPrompt').innerHTML = formatPromptHtml(cur.prompt);
+    $('hintContent').textContent = normalizeMathText(cur.hint || '先判断所属题型，再套用公式。');
     $('hintBox').classList.add('hidden');
     $('solutionBox').classList.add('hidden');
     $('selfJudge').classList.add('hidden');
@@ -405,6 +851,9 @@
     updatePrevButton();
     renderAnswerInputArea();
     renderMath($('questionCard'));
+    updateLiveStreamBadge();
+    // 用户在看题/做题的同时，后台静默补充实时 AI 新题，保证点「下一题」永远有新鲜未见过的题！
+    setTimeout(() => maybePrefetchLiveAiQuestions(false), 180);
   }
 
   function goPrevQuestion() {
@@ -459,7 +908,7 @@
   }
 
   function cleanAnswerLatex(str) {
-    return String(str || '').trim().replace(/^\$+|\$+$/g, '').trim();
+    return repairLatexEscapes(str).trim().replace(/^\$+|\$+$/g, '').replace(/^\\\[|\\\]$/g, '').replace(/^\\\(|\\\)$/g, '').trim();
   }
 
   function showSolution(type, bannerText) {
@@ -472,10 +921,10 @@
     list.innerHTML = '';
     (q.steps || []).forEach(s => {
       const li = document.createElement('li');
-      li.textContent = s;
+      li.textContent = normalizeMathText(s);
       list.appendChild(li);
     });
-    $('pitfallText').textContent = q.pitfall || '检查符号与常数项。';
+    $('pitfallText').textContent = normalizeMathText(q.pitfall || '检查符号与常数项。');
     $('solutionBox').classList.remove('hidden');
     renderMath($('solutionBox'));
   }
@@ -501,6 +950,7 @@
     });
 
     state.stats.total += 1;
+    markQuestionSeen(q);
     recordTopicResult(q, ok);
     if (ok) {
       state.stats.correct += 1;
@@ -623,7 +1073,7 @@
     const ans = cleanAnswerLatex(q.answerLatex);
     if (!ans) throw new Error('AI 题目缺少标准答案');
 
-    const baseObj = {
+    const baseObj = normalizeQuestionMath({
       id: `ai-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       category: q.category && window.MathBank.CATEGORIES[q.category] ? q.category : fallbackCat,
       subType: String(q.subType || 'AI 精选计算题').trim(),
@@ -635,7 +1085,7 @@
       pitfall: String(q.pitfall || '计算完成后务必求导或代回原式验算。').replace(/\*\*/g, '').trim(),
       isAiGenerated: true,
       isOnline: true
-    };
+    });
 
     if (expectLong) {
       baseObj.isLong = true;
@@ -654,7 +1104,10 @@
 
     const pool = [
       { text: correctDisplay, ok: true },
-      ...distractors.slice(0, 3).map(d => ({ text: d.includes('$') ? d : `$${d}$`, ok: false }))
+      ...distractors.slice(0, 3).map(d => {
+        const norm = normalizeMathText(d);
+        return { text: norm.includes('$') ? norm : `$${norm}$`, ok: false };
+      })
     ];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -802,14 +1255,19 @@
     const m = expectArray ? cleaned.match(/\[[\s\S]*\]/) : cleaned.match(/\{[\s\S]*\}/);
     if (!m) throw new Error(expectArray ? 'AI 返回内容中未找到 JSON 数组' : 'AI 返回内容中未找到题目 JSON');
     const jsonText = m[0];
+    // 预先保护与 JSON 转义符冲突的常见单反斜杠 LaTeX 命令（\frac, \to, \tan, \beta, \begin, \right, \neq 等），防止 JSON.parse 把它们吞成控制字符
+    const preProtected = jsonText.replace(
+      /(\\*)\\(frac|forall|flat|frown|to\b|tan\b|tanh\b|theta\b|tau\b|times\b|text\b|textbf\b|textrm\b|triangle\b|tilde\b|top\b|beta\b|begin\b|binom\b|bar\b|big\b|Big\b|bigl\b|bigr\b|right\b|rightarrow\b|rho\b|rangle\b|rfloor\b|rceil\b|neq\b|ne\b|nu\b|nabla\b|not\b|ni\b|natural\b)/g,
+      (full, slashes, cmd) => (slashes.length % 2 === 0 ? slashes + '\\\\' + cmd : full)
+    );
     try {
-      return JSON.parse(jsonText);
+      return JSON.parse(preProtected);
     } catch (_) {
-      // 修复策略：扫描字符串内部，将非合法 JSON 转义以及常见 LaTeX 冲突命令（\frac, \tan, \to, \text, \right, \rho, \beta, \begin）的单反斜杠补为双反斜杠
+      // 修复策略：扫描字符串内部，将所有非合法 JSON 转义的单反斜杠补为双反斜杠
       let fixed = '';
       let inStr = false;
-      for (let i = 0; i < jsonText.length; i++) {
-        const ch = jsonText[i];
+      for (let i = 0; i < preProtected.length; i++) {
+        const ch = preProtected[i];
         if (!inStr) {
           if (ch === '"') inStr = true;
           fixed += ch;
@@ -818,19 +1276,18 @@
             inStr = false;
             fixed += ch;
           } else if (ch === '\\') {
-            const next = jsonText[i + 1] || '';
-            const rest = jsonText.slice(i + 1, i + 10);
+            const next = preProtected[i + 1] || '';
+            const rest = preProtected.slice(i + 1, i + 12);
             if (next === '\\' || next === '"' || next === '/') {
               fixed += '\\' + next;
               i++;
-            } else if (next === 'u' && /^[0-9a-fA-F]{4}/.test(jsonText.slice(i + 2, i + 6))) {
+            } else if (next === 'u' && /^[0-9a-fA-F]{4}/.test(preProtected.slice(i + 2, i + 6))) {
               fixed += '\\u';
               i++;
-            } else if (next === 'n' && !/^(eq|e\b|u\b|abla)/.test(rest)) {
+            } else if (next === 'n' && !/^(eq|e\b|u\b|abla|ot\b|i\b|atural)/.test(rest)) {
               fixed += '\\n';
               i++;
             } else {
-              // 其余如 \lim, \sin, \frac, \tan, \to, \text, \right, \beta, \begin 等全部视为 LaTeX 反斜杠进行转义
               fixed += '\\\\';
             }
           } else if (ch === '\n' || ch === '\r') {
@@ -889,16 +1346,18 @@
             '【任务】参考下面这道原题，命制一道【考点完全相同、解题套路一致、但更换函数/参数/物理或生活情景】的主观大题（证明题或应用题），绝不照抄原题！',
             '【绝对规则1】必须先在 derivation 中完整演算/证明并核验 100% 严谨无误，再写 steps 和 answerLatex（不含 $）。严禁出现“哎呀、算错了、不对、重算”等草稿自言自语！',
             '【绝对规则2】steps 必须包含 3~4 步零跳步采分点解析（以“【采分点1 · ...】”“【采分点2 · ...】”开头），不用 # 或 ** 符号；所有 LaTeX 反斜杠双写。',
+            '【绝对规则3 · 所有公式必须加 $】prompt、steps、hint、pitfall 中的每一个数学式子、极限、分式、变量与等式（如 $x \\to 0$、$\\lim_{x \\to \\infty} \\frac{x^2-4}{x^2-4x} = 1$、$y = 1$）都必须用成对的 $...$ 包裹，严禁在中文里裸写未加 $ 的 LaTeX 代码！',
             '只输出合法 JSON，严格按此字段顺序：',
-            '{"subType":"考点（同考点变式）","difficulty":"基础或提高","prompt":"【证明题/应用大题】完整题干（公式用$包裹）","derivation":"内部严谨演算与验算","steps":["【采分点1 · ...】...","【采分点2 · ...】...","【采分点3 · ...】..."],"answerLatex":"核心结论或答案纯LaTeX（不含$）","hint":"一句切入思路提示","pitfall":"一句易错点提醒"}'
+            '{"subType":"考点（同考点变式）","difficulty":"基础或提高","prompt":"【证明题/应用大题】完整题干（公式用$包裹）","derivation":"内部严谨演算与验算","steps":["【采分点1 · ...】（公式全部用$...$包裹）","【采分点2 · ...】...","【采分点3 · ...】..."],"answerLatex":"核心结论或答案纯LaTeX（不含$）","hint":"一句切入思路提示（公式用$包裹）","pitfall":"一句易错点提醒（公式用$包裹）"}'
           ].join('\n')
         : [
             '你是严谨的同济大学《高等数学》（上册）命题教授。',
             '【任务】参考下面这道原题，命制一道【考点完全相同、解法相同、但更换数字/函数/系数】的 4 选项计算变式题，绝不照抄原题！',
             '【绝对规则1 · 先算后出选项】必须先写 prompt 和 derivation（完整演算并求导/代回原式验算 100% 准确），最后才写 steps、answerLatex（不含$）和 options！严禁先猜选项；严禁在 steps 中出现“哎呀、算错了、不对、选项里没有”等自言自语！',
             '【绝对规则2 · 零跳步保姆级解析】steps 必须包含 3~4 步完整零跳步推导（以“【第一步 · ...】”“【第二步 · ...】”“【第三步 · ...】”开头），不用 # 或 ** 符号；所有 LaTeX 反斜杠双写。',
+            '【绝对规则3 · 所有公式必须加 $】prompt、steps、hint、pitfall 中的每一个数学式子、极限、分式、上下标、变量与等式（如 $x^2 - 4x = 0$、$x \\to 0$、$\\lim_{x \\to \\infty} \\frac{1}{x} = 0$、$y = 1$）都必须用成对的 $...$ 包裹，严禁在中文里裸写未加 $ 的 LaTeX 代码！',
             '只输出合法 JSON，严格按此字段顺序：',
-            '{"subType":"考点（同考点变式）","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部精确计算与代回验算","steps":["【第一步 · 判型与思路】...","【第二步 · 关键变形】...","【第三步 · 逐步计算】..."],"answerLatex":"纯LaTeX精确答案（不含$）","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句思路提示","pitfall":"一句易错点"}'
+            '{"subType":"考点（同考点变式）","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部精确计算与代回验算","steps":["【第一步 · 判型与思路】（所有公式用$...$包裹）","【第二步 · 关键变形】...","【第三步 · 逐步计算】..."],"answerLatex":"纯LaTeX精确答案（不含$）","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句思路提示（公式用$包裹）","pitfall":"一句易错点（公式用$包裹）"}'
           ].join('\n');
 
       let validQ = null;
@@ -949,9 +1408,10 @@
         '你是严谨的同济大学《高等数学》（上册）命题教授。',
         '【绝对规则1 · 先算后出选项】你必须先出题、先在 derivation 中完整演算并代回原式验算无误，最后才根据验算出的精确答案写 answerLatex 和 options！严禁先猜选项再推导；严禁出现“哎呀、算错了、不对、重算”等草稿自言自语！',
         '【绝对规则2 · 零跳步保姆级解析】steps 数组必须包含 3~4 步完整无跳步推导，每步以“【第一步 · 判型/思路】”“【第二步 · 关键变形/套公式】”“【第三步 · 逐步演算】”“【第四步 · 结论】”开头，写清每一步为什么这样做，绝不跳步，也不要使用 # 或 ** 符号！',
+        '【绝对规则3 · 所有公式必须加 $】prompt、steps、hint、pitfall 中的每一个数学式子、极限、分式、变量与等式（如 $x \\to 0$、$\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$）都必须用成对的 $...$ 包裹，严禁裸写未加 $ 的 LaTeX 代码！',
         '只输出合法 JSON，所有 LaTeX 反斜杠双写（如 \\\\frac、\\\\lim、\\\\sin），answerLatex 不要加 $ 符号。',
         '严格按此字段顺序输出：',
-        '{"subType":"考点","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部验算：算出精确解并求导或代回原方程确认100%正确","steps":["【第一步 · 判型与思路】...","【第二步 · 关键变形】...","【第三步 · 逐步计算】..."],"answerLatex":"纯LaTeX精确答案（不含$）","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句提示","pitfall":"一句易错点"}'
+        '{"subType":"考点","difficulty":"基础或提高","prompt":"题干（公式用$包裹）","derivation":"内部验算：算出精确解并求导或代回原方程确认100%正确","steps":["【第一步 · 判型与思路】（所有公式用$...$包裹）","【第二步 · 关键变形】...","【第三步 · 逐步计算】..."],"answerLatex":"纯LaTeX精确答案（不含$）","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"一句提示（公式用$包裹）","pitfall":"一句易错点（公式用$包裹）"}'
       ].join('\n');
 
       let validQ = null;
@@ -992,7 +1452,8 @@
         '你是严谨的同济《高等数学》上册命题教授。只输出长度为 3 的合法 JSON 数组。',
         '【绝对规则1】每道题必须先写 prompt 和 derivation（完整计算并代回验算），最后再根据算出的精确解写 steps、answerLatex（不含$）和 options！',
         '【绝对规则2】steps 必须包含 3~4 步零跳步同济教材风解析（以【第一步 · ...】【第二步 · ...】【第三步 · ...】开头），写清前因后果，不用 # 或 ** 符号；所有 LaTeX 反斜杠双写。',
-        '每项严格按此字段顺序：{"category":"limit/indefinite/definite/ode","subType":"","difficulty":"基础或提高","prompt":"","derivation":"内部完整计算与代回验算","steps":["【第一步 · ...】...","【第二步 · ...】...","【第三步 · ...】..."],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"","pitfall":""}'
+        '【绝对规则3】prompt、steps、hint、pitfall 中的所有数学公式、极限、分式、变量与等式必须全部用成对的 $...$ 包裹，严禁裸写未加 $ 的 LaTeX 源码！',
+        '每项严格按此字段顺序：{"category":"limit/indefinite/definite/ode","subType":"","difficulty":"基础或提高","prompt":"（公式用$包裹）","derivation":"内部完整计算与代回验算","steps":["【第一步 · ...】（公式用$包裹）","【第二步 · ...】...","【第三步 · ...】..."],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"（公式用$包裹）","pitfall":"（公式用$包裹）"}'
       ].join('\n');
       const raw = await callAI([
         { role: 'system', content: sys },
@@ -1048,7 +1509,8 @@
         '【任务】根据学生最近的错题与薄弱考点，命制 2 道同考点、换参数/换场景的巩固练习题（不要照抄原题）。',
         '【绝对规则1】先写 prompt 和 derivation（完整演算并求导/代回验算 100% 准确），最后才写 steps、answerLatex（不含$）和 options！',
         '【绝对规则2】steps 必须采用 3~4 步零跳步保姆级同济风格（以【第一步 · ...】【第二步 · ...】【第三步 · ...】开头），写清为什么这么做，不用 # 或 **；所有 LaTeX 反斜杠双写。',
-        '字段顺序：{"category":"limit/derivative/indefinite/definite/ode","subType":"考点（标明针对薄弱点）","difficulty":"基础或提高","prompt":"","derivation":"内部精确演算与验算","steps":["【第一步 · ...】...","【第二步 · ...】...","【第三步 · ...】..."],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"","pitfall":""}'
+        '【绝对规则3】prompt、steps、hint、pitfall 中的所有数学公式、极限、分式、变量与等式必须全部用成对的 $...$ 包裹，严禁裸写未加 $ 的 LaTeX 源码！',
+        '字段顺序：{"category":"limit/derivative/indefinite/definite/ode","subType":"考点（标明针对薄弱点）","difficulty":"基础或提高","prompt":"（公式用$包裹）","derivation":"内部精确演算与验算","steps":["【第一步 · ...】（公式用$包裹）","【第二步 · ...】...","【第三步 · ...】..."],"answerLatex":"纯LaTeX不含$","options":["$精确答案$","$干扰1$","$干扰2$","$干扰3$"],"correctIndex":0,"hint":"（公式用$包裹）","pitfall":"（公式用$包裹）"}'
       ].join('\n');
 
       const raw = await callAI([
@@ -1093,11 +1555,13 @@
     let pool = getAllStaticPool().filter(q => Array.isArray(q.options) && q.options.length >= 2);
     if (cat !== 'all') pool = pool.filter(q => q.category === cat);
 
-    // 乱序抽题，不够就用动态随机题补足
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
-    const chosen = shuffled.slice(0, count);
+    // 乱序抽题，优先抽取未做过的新题，不够就用动态随机题补足，并对每题选项重新洗牌
+    const seen = new Set(state.seenIds || []);
+    const unseenPool = pool.filter(q => !seen.has(q.id)).sort(() => Math.random() - 0.5);
+    const seenPool = pool.filter(q => seen.has(q.id)).sort(() => Math.random() - 0.5);
+    const chosen = [...unseenPool, ...seenPool].slice(0, count).map(q => shuffleQuestionOptions(q));
     while (chosen.length < count) {
-      chosen.push(window.MathBank.generateDynamicQuestion(cat));
+      chosen.push(shuffleQuestionOptions(window.MathBank.generateDynamicQuestion(cat, state.difficulty)));
     }
 
     state.exam.questions = chosen;
@@ -1125,7 +1589,7 @@
     const ex = state.exam;
     const q = ex.questions[ex.index];
     $('examProgressText').textContent = `第 ${ex.index + 1} / ${ex.questions.length} 题（${window.MathBank.CATEGORIES[q.category]?.short || '高数'}）`;
-    $('examPrompt').textContent = q.prompt;
+    $('examPrompt').innerHTML = formatPromptHtml(q.prompt);
 
     const opts = $('examOptions');
     opts.innerHTML = '';
@@ -1167,6 +1631,7 @@
 
     ex.questions.forEach((q, i) => {
       const ok = ex.answers[i] === q.correctIndex;
+      markQuestionSeen(q);
       recordTopicResult(q, ok);
       if (ok) right++;
       else addWrong(q);
@@ -1175,8 +1640,8 @@
       div.className = 'breakdown-item';
       div.innerHTML = `<div><strong>第 ${i + 1} 题</strong> · ${ok ? '<span style="color:var(--success)">✓ 正确</span>' : '<span style="color:var(--danger)">✗ 错误（已入错题本）</span>'}</div>
         <div class="bd-p"></div>
-        <div>标准答案：$$${q.answerLatex}$$</div>`;
-      div.querySelector('.bd-p').textContent = q.prompt;
+        <div>标准答案：$$${cleanAnswerLatex(q.answerLatex)}$$</div>`;
+      div.querySelector('.bd-p').innerHTML = formatPromptHtml(q.prompt);
       breakdown.appendChild(div);
     });
 
@@ -1214,13 +1679,13 @@
           <span class="badge badge-soft">${q.subType || ''}</span>
         </div>
         <div class="rev-prompt"></div>
-        <div><strong>标准答案：</strong>$${q.answerLatex}$</div>
+        <div><strong>标准答案：</strong>$${cleanAnswerLatex(q.answerLatex)}$</div>
         ${note}
         <div class="btn-row">
           <button class="btn btn-primary-soft btn-redo">去重刷此题</button>
           <button class="btn btn-ghost btn-del">移除</button>
         </div>`;
-      card.querySelector('.rev-prompt').textContent = q.prompt;
+      card.querySelector('.rev-prompt').innerHTML = formatPromptHtml(q.prompt);
       card.querySelector('.btn-redo').addEventListener('click', () => {
         switchView('practice');
         loadQuestion(q);
@@ -1403,6 +1868,7 @@
           q.answerLatex = ansRaw || '\\text{见下方详细解析}';
         }
 
+        normalizeQuestionMath(q);
         state.onlineBank.questions.unshift(q);
         state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
         saveOnlineBank();
@@ -1455,6 +1921,19 @@
     });
 
     $('chkDynamic').addEventListener('change', e => { state.dynamicEnabled = e.target.checked; });
+    if ($('chkLiveAi')) {
+      $('chkLiveAi').addEventListener('change', e => {
+        state.liveAiStream = e.target.checked;
+        saveState();
+        if (state.liveAiStream) maybePrefetchLiveAiQuestions(false);
+      });
+    }
+    if ($('liveStreamStatus')) {
+      $('liveStreamStatus').addEventListener('click', () => {
+        livePrefetchCooldownUntil = 0;
+        maybePrefetchLiveAiQuestions(true);
+      });
+    }
 
     // 题目卡片操作
     const btnToggleWrong = $('btnToggleWrong');
@@ -1498,6 +1977,7 @@
       state.stats.total += 1;
       state.stats.correct += 1;
       state.stats.streak += 1;
+      markQuestionSeen(state.currentQ);
       recordTopicResult(state.currentQ, true);
       saveState();
       $('selfJudge').classList.add('hidden');
@@ -1508,6 +1988,7 @@
     $('btnMarkWrong').addEventListener('click', () => {
       state.stats.total += 1;
       state.stats.streak = 0;
+      markQuestionSeen(state.currentQ);
       recordTopicResult(state.currentQ, false);
       addWrong(state.currentQ);
       saveState();
@@ -1641,6 +2122,8 @@
         apiKey: $('aiApiKey').value.trim()
       }));
       if ($('aiTestLog')) $('aiTestLog').textContent = '配置已保存！';
+      updateLiveStreamBadge();
+      maybePrefetchLiveAiQuestions(false);
       alert('联网 AI 配置已保存！');
     });
     const btnDetect = $('btnDetectModel');
@@ -1771,19 +2254,37 @@
             correct: cor,
             streak: Math.max(state.stats.streak || 0, rs.streak || 0)
           };
-          state.wrongBank = H.mergeTrackedList(meta, 'wrong', state.wrongBank || [], remote.wrongBank || [], remote._trWrong, q => q && q.id).slice(0, 150);
-          state.favBank = H.mergeTrackedList(meta, 'fav', state.favBank || [], remote.favBank || [], remote._trFav, q => q && q.id).slice(0, 150);
+          state.wrongBank = H.mergeTrackedList(meta, 'wrong', state.wrongBank || [], remote.wrongBank || [], remote._trWrong, q => q && q.id)
+            .slice(0, 150)
+            .map(q => normalizeQuestionMath(q));
+          state.favBank = H.mergeTrackedList(meta, 'fav', state.favBank || [], remote.favBank || [], remote._trFav, q => q && q.id)
+            .slice(0, 150)
+            .map(q => normalizeQuestionMath(q));
           state.notes = Object.assign({}, remote.notes || {}, state.notes || {});
           if (remote.weakMap && typeof remote.weakMap === 'object') {
             Object.keys(remote.weakMap).forEach(k => {
-              state.weakMap[k] = Math.max(Number(state.weakMap[k]) || 0, Number(remote.weakMap[k]) || 0);
+              const loc = state.weakMap[k];
+              const rem = remote.weakMap[k];
+              if (rem && typeof rem === 'object' && rem.category) {
+                if (!loc || typeof loc !== 'object') {
+                  state.weakMap[k] = { ...rem };
+                } else {
+                  state.weakMap[k] = {
+                    category: loc.category || rem.category,
+                    subType: loc.subType || rem.subType,
+                    total: Math.max(Number(loc.total) || 0, Number(rem.total) || 0),
+                    wrong: Math.max(Number(loc.wrong) || 0, Number(rem.wrong) || 0),
+                    lastAt: Math.max(Number(loc.lastAt) || 0, Number(rem.lastAt) || 0)
+                  };
+                }
+              }
             });
           }
           if (remote.onlineBank && Array.isArray(remote.onlineBank.questions)) {
             const seen = new Set((state.onlineBank.questions || []).map(q => q && q.id));
             remote.onlineBank.questions.forEach(q => {
               if (q && q.id && !seen.has(q.id)) {
-                state.onlineBank.questions.push(q);
+                state.onlineBank.questions.push(normalizeQuestionMath(q));
                 seen.add(q.id);
               }
             });

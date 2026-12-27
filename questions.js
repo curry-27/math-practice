@@ -723,6 +723,78 @@ window.MathBank = (function () {
           ],
           pitfall: '留意正负号。'
         };
+      },
+      // 提高：泰勒三阶展开求极限 (\tan ax - \sin ax) / (b x^3) = a^3 / (2b)
+      () => {
+        const a = randInt(1, 4), b = randInt(1, 5);
+        const ans = fracLatex(a * a * a, 2 * b);
+        const aStr = a === 1 ? '' : `${a}`;
+        const bStr = b === 1 ? '' : `${b}`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$${fracLatex(a * a * a, 6 * b)}$`,
+          `$${fracLatex(a, 2 * b)}$`,
+          `$0$`
+        ]);
+        return {
+          id: `dyn-lim-tay-${Date.now()}-${randInt(10, 99)}`,
+          category: 'limit', subType: '泰勒展开求高阶极限（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `计算极限：$$\\lim_{x \\to 0} \\frac{\\tan ${aStr}x - \\sin ${aStr}x}{${bStr}x^3}$$`,
+          options, correctIndex, answerLatex: ans,
+          hint: `记忆核心高阶等价 $\\tan u - \\sin u \\sim \\frac{1}{2}u^3$（令 $u = ${aStr}x$）。`,
+          steps: [
+            `【第一步 · 提取公因式化简】将分子提公因式 $\\tan ${aStr}x$：$$\\tan ${aStr}x - \\sin ${aStr}x = \\tan ${aStr}x (1 - \\cos ${aStr}x)$$`,
+            `【第二步 · 乘积因子做等价无穷小替换】当 $x \\to 0$ 时，$\\tan(${aStr}x) \\sim ${aStr}x$，$1 - \\cos(${aStr}x) \\sim \\frac{1}{2}(${aStr}x)^2 = ${fracLatex(a * a, 2)}x^2$，相乘得分子 $\\sim ${fracLatex(a * a * a, 2)}x^3$。`,
+            `【第三步 · 约去 $x^3$ 得极限】除以分母 $${bStr}x^3$ 得极限值 $${ans}$。`
+          ],
+          pitfall: '$\\tan u - \\sin u \\sim \\frac{1}{2}u^3$，而 $u - \\sin u \\sim \\frac{1}{6}u^3$，系数别记混！'
+        };
+      },
+      // 提高：变上限积分结合洛必达求极限
+      () => {
+        const a = randInt(2, 6), b = randInt(1, 4);
+        const ans = fracLatex(a, 4 * b);
+        const bStr = b === 1 ? '' : `${b}`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$${fracLatex(a, 2 * b)}$`,
+          `$${fracLatex(a * a, 4 * b)}$`,
+          `$${fracLatex(1, 4 * b)}$`
+        ]);
+        return {
+          id: `dyn-lim-vint-${Date.now()}-${randInt(10, 99)}`,
+          category: 'limit', subType: '变上限积分洛必达极限（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `计算极限：$$\\lim_{x \\to 0} \\frac{\\int_0^{x^2} \\sin(${a}t)\\,dt}{${bStr}x^4}$$`,
+          options, correctIndex, answerLatex: ans,
+          hint: `对 $\\frac{0}{0}$ 型求导：分子上限是 $x^2$，求导要乘 $(x^2)' = 2x$！`,
+          steps: [
+            `【第一步 · 洛必达法则求导】分子为复合变上限积分，对 $x$ 求导得 $\\sin(${a}x^2)\\cdot (x^2)' = 2x\\sin(${a}x^2)$；分母求导得 $${4 * b}x^3$。`,
+            `【第二步 · 等价无穷小替换】当 $x \\to 0$ 时，$\\sin(${a}x^2) \\sim ${a}x^2$，故分子 $\\sim 2x \\cdot ${a}x^2 = ${2 * a}x^3$。`,
+            `【第三步 · 化简求值】$$\\lim_{x \\to 0} \\frac{${2 * a}x^3}{${4 * b}x^3} = ${ans}$$`
+          ],
+          pitfall: '上限是 $x^2$ 时，求导既要把 $t$ 换成 $x^2$，又必须乘上 $(x^2)\' = 2x$！'
+        };
+      },
+      // 基础/提高：根式差有理化
+      () => {
+        const a = randInt(2, 8), b = randInt(1, 6);
+        const ans = fracLatex(a + b, 2);
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$${fracLatex(a - b, 2)}$`,
+          `$${a + b}$`,
+          `$0$`
+        ]);
+        return {
+          id: `dyn-lim-rad-${Date.now()}-${randInt(10, 99)}`,
+          category: 'limit', subType: '根式差有理化（随机）', difficulty: '基础', isDynamic: true,
+          prompt: `计算极限：$$\\lim_{x \\to +\\infty} \\left(\\sqrt{x^2 + ${a}x} - \\sqrt{x^2 - ${b}x}\\right)$$`,
+          options, correctIndex, answerLatex: ans,
+          hint: `属于 $\\infty - \\infty$ 型，分子分母同乘共轭根式 $\\sqrt{x^2+${a}x} + \\sqrt{x^2-${b}x}$。`,
+          steps: [
+            `【第一步 · 分子有理化】分子分母同乘 $\\sqrt{x^2+${a}x} + \\sqrt{x^2-${b}x}$，分子平方差化为 $(x^2+${a}x)-(x^2-${b}x) = ${a + b}x$。`,
+            `【第二步 · 分子分母同除以 $x$】当 $x \\to +\\infty$ 时 $\\sqrt{x^2} = x$，分母除以 $x$ 得 $\\sqrt{1+\\frac{${a}}{x}} + \\sqrt{1-\\frac{${b}}{x}}$。`,
+            `【第三步 · 代入极限求值】当 $x \\to +\\infty$ 时分母趋于 $1 + 1 = 2$，故极限为 $\\frac{${a + b}}{2} = ${ans}$。`
+          ],
+          pitfall: '注意分子做减法时 $-(-${b}x) = +${b}x$。'
+        };
       }
     ],
     derivative: [
@@ -744,6 +816,92 @@ window.MathBank = (function () {
             `【第三步 · 合并结果】$f'(x) = ${ans}$。`
           ],
           pitfall: '别把求导（乘 $a$）和积分（除 $a$）搞混。'
+        };
+      },
+      // 提高：有理曲线渐近线条数综合（带可去因式消去陷阱 vs 无消去随机切换！）
+      () => {
+        const k = randInt(2, 5);
+        const hasCancel = randInt(0, 1) === 1;
+        // 若 hasCancel=true：y = (x^2 - k^2) / (x^2 - k x) -> x=k 分子分母同零约去，仅 x=0 1条铅直 + y=1 1条水平 = 2条！
+        // 若 hasCancel=false：y = (x^2 + 1) / (x^2 - k x) -> x=0, x=k 2条铅直 + y=1 1条水平 = 3条！
+        const numExpr = hasCancel ? `x^2 - ${k * k}` : `x^2 + ${randInt(1, 5)}`;
+        const total = hasCancel ? 2 : 3;
+        const ans = `${total}`;
+        const { options, correctIndex } = shuffleOptions(`$${total}$ 条`, [
+          `$${hasCancel ? 3 : 2}$ 条`,
+          `$1$ 条`,
+          `$4$ 条`
+        ]);
+        return {
+          id: `dyn-der-asym-${Date.now()}-${randInt(10, 99)}`,
+          category: 'derivative', subType: '曲线渐近线条数判别（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `曲线 $y = \\frac{${numExpr}}{x^2 - ${k}x}$ 的渐近线（含水平、铅直与斜渐近线）共有：`,
+          options, correctIndex, answerLatex: `${total} \\text{ 条}`,
+          hint: hasCancel
+            ? `分母在 $x=0$ 与 $x=${k}$ 为零，但务必检验 $x=${k}$ 时分子是否也为零（可约公因式）！`
+            : `先找令分母 $x(x-${k})=0$ 且极限为 $\\infty$ 的铅直渐近线，再求 $x\\to\\infty$ 的水平渐近线。`,
+          steps: hasCancel
+            ? [
+                `【第一步 · 因式分解检验铅直渐近线】分母 $x^2 - ${k}x = x(x - ${k})$，分子 $x^2 - ${k * k} = (x - ${k})(x + ${k})$。当 $x \\to ${k}$ 时 $\\lim_{x \\to ${k}} \\frac{x + ${k}}{x} = 2 \\neq \\infty$，故 $x = ${k}$ 不是铅直渐近线！而当 $x \\to 0$ 时极限为 $\\infty$，故只有 $x = 0$ 这 $1$ 条铅直渐近线。`,
+                `【第二步 · 求水平渐近线】计算无穷远极限 $\\lim_{x \\to \\infty} \\frac{${numExpr}}{x^2 - ${k}x} = 1$，故有 $1$ 条水平渐近线 $y = 1$。`,
+                `【第三步 · 汇总条数】因 $x \\to \\pm\\infty$ 已有水平渐近线，故无斜渐近线，总计 $1 + 1 = 2$ 条。`
+              ]
+            : [
+                `【第一步 · 求铅直渐近线】令分母 $x^2 - ${k}x = x(x - ${k}) = 0$ 得 $x = 0$ 和 $x = ${k}$。在这两点处分子 $${numExpr} > 0$，函数极限均为 $\\infty$，故 $x = 0$ 与 $x = ${k}$ 均为铅直渐近线，共 $2$ 条。`,
+                `【第二步 · 求水平渐近线】计算 $\\lim_{x \\to \\infty} \\frac{${numExpr}}{x^2 - ${k}x} = 1$，得水平渐近线 $y = 1$，共 $1$ 条。`,
+                `【第三步 · 汇总条数】因两端水平渐近线已存在，故无斜渐近线，总计 $2 + 1 = 3$ 条。`
+              ],
+          pitfall: '分母为零的点未必都是铅直渐近线，必须检验该点极限是否真为 $\\infty$（防止分子分母同零约分）！'
+        };
+      },
+      // 提高：隐函数在某点导数
+      () => {
+        const a = randInt(1, 4), y0 = randInt(1, 3);
+        // x^2 + a x y + y^2 = y0^2 at x = 0, y = y0 (y0 > 0): 2x + a y + a x y' + 2y y' = 0 -> at (0, y0): a y0 + 2 y0 y' = 0 -> y'(0) = -a / 2
+        const ans = fracLatex(-a, 2);
+        const aStr = a === 1 ? '' : `${a}`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$${fracLatex(a, 2)}$`,
+          `$-${a}$`,
+          `$${fracLatex(-2, a)}$`
+        ]);
+        return {
+          id: `dyn-der-imp-${Date.now()}-${randInt(10, 99)}`,
+          category: 'derivative', subType: '隐函数求导（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `设方程 $x^2 + ${aStr}xy + y^2 = ${y0 * y0}$ 确定正值隐函数 $y = y(x)$（$y(0) > 0$），求 $y'(0)$：`,
+          options, correctIndex, answerLatex: ans,
+          hint: `先代 $x = 0$ 求得 $y(0) = ${y0}$，再将方程两边对 $x$ 求导。`,
+          steps: [
+            `【第一步 · 先确定 $y(0)$】将 $x = 0$ 代入原方程得 $y^2 = ${y0 * y0}$，由 $y(0) > 0$ 得 $y(0) = ${y0}$。`,
+            `【第二步 · 方程两边对 $x$ 求导】把 $y$ 看作 $x$ 的函数，利用乘积法则 $(xy)' = y + xy'$ 得：$$2x + ${aStr}(y + x y') + 2y y' = 0$$`,
+            `【第三步 · 代入 $(0, ${y0})$ 求 $y'(0)$】代入 $x = 0, \\; y = ${y0}$ 得 $${a * y0} + ${2 * y0}y'(0) = 0 \\implies y'(0) = ${ans}$。`
+          ],
+          pitfall: '对 $xy$ 求导必须用乘积法则展开为 $y + xy\'$！'
+        };
+      },
+      // 基础/提高：三次曲线拐点坐标
+      () => {
+        const a = randInt(1, 4), c = randInt(1, 6);
+        // y = x^3 - 3a x^2 + c -> y' = 3x^2 - 6ax, y'' = 6x - 6a = 0 => x = a, y(a) = a^3 - 3a^3 + c = c - 2a^3
+        const yVal = c - 2 * a * a * a;
+        const ans = `(${a},\\; ${yVal})`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$(${2 * a},\\; ${8 * a * a * a - 12 * a * a * a + c})$`,
+          `$(-${a},\\; ${-4 * a * a * a + c})$`,
+          `$(0,\\; ${c})$`
+        ]);
+        return {
+          id: `dyn-der-inf-${Date.now()}-${randInt(10, 99)}`,
+          category: 'derivative', subType: '凹凸性与拐点坐标（随机）', difficulty: '基础', isDynamic: true,
+          prompt: `曲线 $y = x^3 - ${3 * a}x^2 + ${c}$ 的拐点坐标是：`,
+          options, correctIndex, answerLatex: ans,
+          hint: `令二阶导数 $y'' = 0$ 求出横坐标 $x$，再代回原曲线方程求纵坐标 $y$。`,
+          steps: [
+            `【第一步 · 求一阶与二阶导数】$y' = 3x^2 - ${6 * a}x$，继续求导得 $y'' = 6x - ${6 * a} = 6(x - ${a})$。`,
+            `【第二步 · 判别拐点横坐标】令 $y'' = 0$ 得 $x = ${a}$；且在 $x = ${a}$ 两侧 $y''$ 异号（左负右正），故 $x = ${a}$ 为拐点横坐标。`,
+            `【第三步 · 代回原函数算纵坐标】$y(${a}) = ${a}^3 - ${3 * a}\\times ${a}^2 + ${c} = ${yVal}$，注意拐点是“点”，必须写成坐标 $${ans}$。`
+          ],
+          pitfall: '拐点写坐标 $(x_0, y_0)$，极值点写横坐标 $x = x_0$，审题看清！'
         };
       }
     ],
@@ -789,6 +947,52 @@ window.MathBank = (function () {
           ],
           pitfall: '后项分母是 $(n+1)^2$。'
         };
+      },
+      // 提高：分部积分 \int x e^{ax} dx
+      () => {
+        const a = pick([-4, -3, -2, 2, 3, 4]);
+        const ans = `${fracLatex(1, a)}x e^{${a}x} ${a > 0 ? '-' : '-'} \\frac{1}{${a * a}}e^{${a}x} + C`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$${fracLatex(1, a)}x e^{${a}x} + \\frac{1}{${a * a}}e^{${a}x} + C$`,
+          `$${fracLatex(1, a)}x e^{${a}x} - ${fracLatex(1, Math.abs(a))}e^{${a}x} + C$`,
+          `$x e^{${a}x} - e^{${a}x} + C$`
+        ]);
+        return {
+          id: `dyn-ind-xexp-${Date.now()}-${randInt(10, 99)}`,
+          category: 'indefinite', subType: '幂乘指数分部积分（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `求不定积分：$$\\int x e^{${a}x} \\, dx$$`,
+          options, correctIndex, answerLatex: ans,
+          hint: `按“反对幂指三”把指数 $e^{${a}x}\\,dx$ 凑成 $d\\left(${fracLatex(1, a)}e^{${a}x}\\right)$。`,
+          steps: [
+            `【第一步 · 凑微分选分部对象】将指数部分凑进微分号：$e^{${a}x}\\,dx = d\\left(${fracLatex(1, a)}e^{${a}x}\\right)$，令 $u = x, \\; v = ${fracLatex(1, a)}e^{${a}x}$。`,
+            `【第二步 · 套分部积分公式】$$\\int x e^{${a}x}\\,dx = ${fracLatex(1, a)}x e^{${a}x} - ${fracLatex(1, a)}\\int e^{${a}x}\\,dx$$`,
+            `【第三步 · 再积一次指数项】因 $\\int e^{${a}x}\\,dx = ${fracLatex(1, a)}e^{${a}x} + C$，与前方 $-${fracLatex(1, a)}$ 相乘得 $-\\frac{1}{${a * a}}e^{${a}x}$，合并得 $${ans}$。`
+          ],
+          pitfall: '无论 $a$ 正负，$(-\\frac{1}{a})\\cdot(\\frac{1}{a}) = -\\frac{1}{a^2}$，第二项符号恒为负！'
+        };
+      },
+      // 提高：有理分式平方差裂项 \int 1/(x^2 - a^2) dx
+      () => {
+        const a = randInt(2, 6);
+        const ans = `\\frac{1}{${2 * a}}\\ln\\left|\\frac{x - ${a}}{x + ${a}}\\right| + C`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$\\frac{1}{${2 * a}}\\ln\\left|\\frac{x + ${a}}{x - ${a}}\\right| + C$`,
+          `$\\frac{1}{${a}}\\arctan\\frac{x}{${a}} + C$`,
+          `$\\frac{1}{${a}}\\ln\\left|\\frac{x - ${a}}{x + ${a}}\\right| + C$`
+        ]);
+        return {
+          id: `dyn-ind-rat-${Date.now()}-${randInt(10, 99)}`,
+          category: 'indefinite', subType: '平方差有理分式积分（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `求不定积分：$$\\int \\frac{1}{x^2 - ${a * a}} \\, dx$$`,
+          options, correctIndex, answerLatex: ans,
+          hint: `裂项 $\\frac{1}{x^2 - ${a}^2} = \\frac{1}{${2 * a}}\\left(\\frac{1}{x - ${a}} - \\frac{1}{x + ${a}}\\right)$。`,
+          steps: [
+            `【第一步 · 平方差因式分解裂项】将分母分解为 $(x - ${a})(x + ${a})$，通分核验得：$$\\frac{1}{x^2 - ${a * a}} = \\frac{1}{${2 * a}}\\left(\\frac{1}{x - ${a}} - \\frac{1}{x + ${a}}\\right)$$`,
+            `【第二步 · 逐项积分】$\\frac{1}{${2 * a}}\\big(\\ln|x - ${a}| - \\ln|x + ${a}|\\big) + C$。`,
+            `【第三步 · 合并对数】利用 $\\ln A - \\ln B = \\ln\\frac{A}{B}$ 得 $${ans}$。`
+          ],
+          pitfall: '系数是 $\\frac{1}{2a}=\\frac{1}{${2 * a}}$，且分子是 $x - a$、分母是 $x + a$！'
+        };
       }
     ],
     definite: [
@@ -809,6 +1013,76 @@ window.MathBank = (function () {
             `【第三步 · 算出数值】计算得最终结果 $${val}$。`
           ],
           pitfall: '仔细核算三次方计算。'
+        };
+      },
+      // 提高：上下限均含变量的变限积分求导
+      () => {
+        const a = randInt(2, 4), c = randInt(1, 5);
+        const ans = `2x\\sqrt{${c} + x^4} - ${a}\\sqrt{${c} + ${a * a}x^2}`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$\\sqrt{${c} + x^4} - \\sqrt{${c} + ${a * a}x^2}$`,
+          `$2x\\sqrt{${c} + x^4} + ${a}\\sqrt{${c} + ${a * a}x^2}$`,
+          `$2x\\sqrt{${c} + x^2} - ${a}\\sqrt{${c} + ${a}x}$`
+        ]);
+        return {
+          id: `dyn-def-vlim-${Date.now()}-${randInt(10, 99)}`,
+          category: 'definite', subType: '双变限积分复合求导（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `设 $F(x) = \\int_{${a}x}^{x^2} \\sqrt{${c} + t^2}\\,dt$，求导数 $F'(x)$：`,
+          options, correctIndex, answerLatex: ans,
+          hint: `套公式 $\\left(\\int_{\\alpha(x)}^{\\beta(x)} f(t)dt\\right)' = f(\\beta(x))\\beta'(x) - f(\\alpha(x))\\alpha'(x)$。`,
+          steps: [
+            `【第一步 · 写出双变限积分求导公式】设被积函数 $f(t) = \\sqrt{${c} + t^2}$，则 $F'(x) = f(x^2)\\cdot (x^2)' - f(${a}x)\\cdot (${a}x)'$。`,
+            `【第二步 · 分别代入上下限复合】上限项：$f(x^2)\\cdot 2x = 2x\\sqrt{${c} + (x^2)^2} = 2x\\sqrt{${c} + x^4}$；下限项：$f(${a}x)\\cdot ${a} = ${a}\\sqrt{${c} + ${a * a}x^2}$。`,
+            `【第三步 · 相减得最终导数】$F'(x) = ${ans}$。`
+          ],
+          pitfall: '上限求导减下限求导，且上下限各自的导数因子 $2x$ 和 $${a}$ 绝不能漏乘！'
+        };
+      },
+      // 提高：对称区间“奇零偶倍 + 半圆几何意义”秒杀定积分
+      () => {
+        const r = randInt(1, 4), k = randInt(2, 7);
+        const coef = fracLatex(r * r, 2);
+        const ans = coef === '1' ? '\\pi' : `${coef}\\pi`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$${r * r}\\pi$`,
+          `$${fracLatex(r * r, 4)}\\pi$`,
+          `$0$`
+        ]);
+        return {
+          id: `dyn-def-sym-${Date.now()}-${randInt(10, 99)}`,
+          category: 'definite', subType: '对称区间奇偶与几何意义（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `计算定积分：$$\\int_{-${r}}^{${r}} \\left(${k}x^3\\cos x + \\sqrt{${r * r} - x^2}\\right)dx$$`,
+          options, correctIndex, answerLatex: ans,
+          hint: `在对称区间 $[-${r}, ${r}]$ 上，前半项是奇函数积分为 $0$，后半项是半径 $R=${r}$ 的上半圆面积！`,
+          steps: [
+            `【第一步 · 利用对称区间奇函数消项】区间 $[-${r}, ${r}]$ 关于原点对称，前半项 $${k}x^3\\cos x$ 是“奇函数 $\\times$ 偶函数 $=$ 奇函数”，故 $\\int_{-${r}}^{${r}} ${k}x^3\\cos x\\,dx = 0$。`,
+            `【第二步 · 利用几何意义求剩余积分】后半项 $\\int_{-${r}}^{${r}} \\sqrt{${r * r} - x^2}\\,dx$ 表示圆 $x^2 + y^2 = ${r * r}$ 在上半平面的半圆面积。`,
+            `【第三步 · 算半圆面积】$S = \\frac{1}{2}\\pi R^2 = \\frac{1}{2}\\pi \\times ${r}^2 = ${ans}$。`
+          ],
+          pitfall: '一看到对称区间 $[-a, a]$ 上的复杂积分，第一步永远先拆开看哪一项是奇函数直接划掉！'
+        };
+      },
+      // 提高：无穷区间反常积分 \int_0^{+\infty} x e^{-ax} dx = 1/a^2
+      () => {
+        const a = randInt(2, 5);
+        const ans = `\\frac{1}{${a * a}}`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$\\frac{1}{${a}}$`,
+          `$\\frac{2}{${a * a}}$`,
+          `$\\text{发散}$`
+        ]);
+        return {
+          id: `dyn-def-imp-${Date.now()}-${randInt(10, 99)}`,
+          category: 'definite', subType: '无穷区间反常积分（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `计算无穷区间反常积分：$$\\int_0^{+\\infty} x e^{-${a}x} \\, dx$$`,
+          options, correctIndex, answerLatex: ans,
+          hint: `分部积分，并利用当 $x \\to +\\infty$ 时指数衰减极快 $\\lim_{x\\to+\\infty} x e^{-${a}x} = 0$。`,
+          steps: [
+            `【第一步 · 分部积分求原函数】将 $e^{-${a}x}\\,dx$ 凑为 $-\\frac{1}{${a}}d(e^{-${a}x})$，得原函数 $F(x) = -\\frac{1}{${a}}x e^{-${a}x} - \\frac{1}{${a * a}}e^{-${a}x}$。`,
+            `【第二步 · 取无穷上限极限】当 $x \\to +\\infty$ 时，由洛必达法则知 $x e^{-${a}x} \\to 0$ 且 $e^{-${a}x} \\to 0$，故 $\\lim_{x\\to+\\infty} F(x) = 0$。`,
+            `【第三步 · 减去下限 $F(0)$】$F(0) = 0 - \\frac{1}{${a * a}} = -\\frac{1}{${a * a}}$，故原反常积分为 $0 - F(0) = ${ans}$。`
+          ],
+          pitfall: '也可熟记伽马积分结论 $\\int_0^{+\\infty} x^n e^{-ax}dx = \\frac{n!}{a^{n+1}}$（本题 $n=1$ 秒出 $\\frac{1}{a^2}$）！'
         };
       }
     ],
@@ -866,14 +1140,78 @@ window.MathBank = (function () {
           ],
           pitfall: '重根必须乘 $x$。'
         };
+      },
+      // 提高：一阶变系数线性微分方程初值问题 x y' + a y = (a + m) x^m, y(1) = y0
+      () => {
+        const a = randInt(1, 3), m = randInt(2, 4), cVal = randInt(1, 4);
+        // 特解 y_p = x^m: x(m x^{m-1}) + a x^m = (a + m) x^m! 齐次通解 C x^{-a}. y(x) = x^m + cVal x^{-a}, y(1) = 1 + cVal
+        const y0 = 1 + cVal;
+        const coefRhs = a + m;
+        const aStr = a === 1 ? '' : `${a}`;
+        const cStr = cVal === 1 ? '' : `${cVal}`;
+        const ans = `y = x^{${m}} + ${cStr}x^{-${a}}`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$y = x^{${m}} + ${cStr}x^{${a}}$`,
+          `$y = ${y0}x^{${m}}$`,
+          `$y = x^{${m}} - ${cStr}x^{-${a}}$`
+        ]);
+        return {
+          id: `dyn-ode-ivp-${Date.now()}-${randInt(10, 99)}`,
+          category: 'ode', subType: '一阶变系数线性初值问题（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `求微分方程初值问题 $\\begin{cases} x y' + ${aStr}y = ${coefRhs}x^{${m}} \\\\ y(1) = ${y0} \\end{cases}$（$x > 0$）的特解：`,
+          options, correctIndex, answerLatex: ans,
+          hint: `两边同乘积分因子 $x^{${a - 1}}$，左端可凑成全导数 $(x^{${a}} y)' = ${coefRhs}x^{${a + m - 1}}$！`,
+          steps: [
+            `【第一步 · 乘积分因子凑全导数】方程两边同乘 $x^{${a - 1}}$（若 $a=1$ 则左端本身即为 $(xy)'$），化为：$$x^{${a}}y' + ${a}x^{${a - 1}}y = (x^{${a}}y)' = ${coefRhs}x^{${a + m - 1}}$$`,
+            `【第二步 · 两边直接积分得通解】对 $x$ 积分得 $x^{${a}}y = x^{${a + m}} + C$，两边同除以 $x^{${a}}$ 得通解 $y = x^{${m}} + C x^{-${a}}$。`,
+            `【第三步 · 代入初值 $y(1) = ${y0}$】得 $${y0} = 1 + C \\implies C = ${cVal}$，故特解为 $${ans}$。`
+          ],
+          pitfall: '形如 $x y\' + a y = Q(x)$ 的欧拉型一阶线性方程，直接乘 $x^{a-1}$ 凑 $(x^a y)\'$ 比套大通解公式快三倍！'
+        };
+      },
+      // 提高：二阶常系数共轭复根齐次通解
+      () => {
+        const alpha = pick([-2, -1, 1, 2]), beta = pick([2, 3]);
+        const p = -2 * alpha, q = alpha * alpha + beta * beta;
+        const pStr = p > 0 ? `+ ${p}y'` : `- ${-p}y'`;
+        const eStr = alpha === 1 ? 'e^x' : (alpha === -1 ? 'e^{-x}' : `e^{${alpha}x}`);
+        const ans = `y = ${eStr}(C_1\\cos ${beta}x + C_2\\sin ${beta}x)`;
+        const { options, correctIndex } = shuffleOptions(`$${ans}$`, [
+          `$y = e^{${-alpha}x}(C_1\\cos ${beta}x + C_2\\sin ${beta}x)$`,
+          `$y = C_1 e^{${alpha}x} + C_2 e^{${beta}x}$`,
+          `$y = e^{${beta}x}(C_1\\cos ${Math.abs(alpha)}x + C_2\\sin ${Math.abs(alpha)}x)$`
+        ]);
+        return {
+          id: `dyn-ode-cplx-${Date.now()}-${randInt(10, 99)}`,
+          category: 'ode', subType: '二阶共轭复根通解（随机）', difficulty: '提高', isDynamic: true,
+          prompt: `求二阶常系数齐次微分方程的通解：$$y'' ${pStr} + ${q}y = 0$$`,
+          options, correctIndex, answerLatex: ans,
+          hint: `特征方程配方 $(r ${alpha > 0 ? `- ${alpha}` : `+ ${-alpha}`})^2 + ${beta * beta} = 0$，得复根 $r = ${alpha} \\pm ${beta}i$。`,
+          steps: [
+            `【第一步 · 写出特征方程并配方】特征方程 $r^2 ${p > 0 ? `+ ${p}r` : `- ${-p}r`} + ${q} = 0$，配方得 $(r ${alpha > 0 ? `- ${alpha}` : `+ ${-alpha}`})^2 = -${beta * beta}$。`,
+            `【第二步 · 确定实部与虚部】解得一对共轭复根 $r = ${alpha} \\pm ${beta}i$，其中实部 $\\alpha = ${alpha}$，虚部 $\\beta = ${beta}$。`,
+            `【第三步 · 套共轭复根通解公式】代入 $y = e^{\\alpha x}(C_1\\cos\\beta x + C_2\\sin\\beta x)$ 得：$$${ans}$$`
+          ],
+          pitfall: '实部 $\\alpha$ 进指数 $e^{\\alpha x}$，虚部 $\\beta$ 进三角函数 $\\cos\\beta x, \\sin\\beta x$，千万别放反！'
+        };
       }
     ]
   };
 
-  function generateDynamicQuestion(category = 'all') {
-    const cats = category === 'all' ? ['limit', 'derivative', 'indefinite', 'definite', 'ode'] : [category];
+  function generateDynamicQuestion(category = 'all', difficulty = 'all') {
+    const validCats = ['limit', 'derivative', 'indefinite', 'definite', 'ode'];
+    const cats = category === 'all' || !validCats.includes(category) ? validCats : [category];
     const chosenCat = pick(cats);
     const gens = GENERATORS[chosenCat] || GENERATORS.ode;
+    // 若指定了难度（基础 / 提高），尝试抽取匹配难度的生成器
+    if (difficulty && difficulty !== 'all') {
+      const samples = [];
+      for (let i = 0; i < gens.length; i++) {
+        const q = gens[i]();
+        if (q.difficulty === difficulty) samples.push(q);
+      }
+      if (samples.length > 0) return pick(samples);
+    }
     return pick(gens)();
   }
 

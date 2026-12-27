@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.26-online-v3",
-  "updatedAt": "2026-12-26",
-  "description": "同济高数上联网扩充题库示例（全零跳步同济教材风分步解析）",
+  "version": "2026.12.27-live-v4",
+  "updatedAt": "2026-12-27",
+  "description": "同济高数上联网实时更新题库包（新增高频易错与考研真题风新题，全零跳步解析）",
   "questions": [
     {
       "id": "online-ode-101",
@@ -68,6 +68,258 @@
         "【第三步 · 算出乘积】得 $I_4 = \\frac{3\\pi}{16}$。"
       ],
       "pitfall": "偶数次幂最后乘 $\\frac{\\pi}{2}$，奇数次幂乘 $1$。"
+    },
+    {
+      "id": "online-lim-104",
+      "category": "limit",
+      "subType": "幂指函数与泰勒极限（联网新题）",
+      "difficulty": "提高",
+      "prompt": "计算极限：$$\\lim_{x \\to 0} \\left(\\frac{\\sin x}{x}\\right)^{\\frac{1}{x^2}}$$",
+      "options": [
+        "$e^{-\\frac{1}{6}}$",
+        "$e^{\\frac{1}{6}}$",
+        "$e^{-\\frac{1}{3}}$",
+        "$1$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "e^{-\\frac{1}{6}}",
+      "hint": "属于 $1^\\infty$ 型幂指函数，化为 $e^{\\lim \\frac{1}{x^2}(\\frac{\\sin x}{x} - 1)}$ 后用泰勒展开。",
+      "steps": [
+        "【第一步 · 判型并取指数化简】当 $x \\to 0$ 时 $\\frac{\\sin x}{x} \\to 1$，指数 $\\frac{1}{x^2} \\to \\infty$，为 $1^\\infty$ 型，套用 $\\lim u^v = e^{\\lim v(u-1)}$，先求指数极限：$$L = \\lim_{x \\to 0} \\frac{1}{x^2}\\left(\\frac{\\sin x}{x} - 1\\right) = \\lim_{x \\to 0} \\frac{\\sin x - x}{x^3}$$",
+        "【第二步 · 泰勒展开求指数极限】代入 $\\sin x = x - \\frac{1}{6}x^3 + o(x^3)$，得 $\\sin x - x = -\\frac{1}{6}x^3 + o(x^3)$，故 $L = -\\frac{1}{6}$。",
+        "【第三步 · 回代指数得答案】原极限 $= e^L = e^{-\\frac{1}{6}}$。"
+      ],
+      "pitfall": "注意分子是 $\\sin x - x$（符号为负），不是 $x - \\sin x$！"
+    },
+    {
+      "id": "online-lim-105",
+      "category": "limit",
+      "subType": "变上限积分求极限（联网新题）",
+      "difficulty": "提高",
+      "prompt": "计算极限：$$\\lim_{x \\to 0} \\frac{\\int_0^x t\\ln(1 + t^2)\\,dt}{x^4}$$",
+      "options": [
+        "$\\frac{1}{4}$",
+        "$\\frac{1}{2}$",
+        "$\\frac{1}{3}$",
+        "$1$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "\\frac{1}{4}",
+      "hint": "对 $\\frac{0}{0}$ 型直接用一次洛必达法则求导，再用 $\\ln(1+x^2) \\sim x^2$。",
+      "steps": [
+        "【第一步 · 判型并用洛必达法则】当 $x \\to 0$ 时分子分母均趋于 $0$，对分子变上限积分求导得 $x\\ln(1+x^2)$，分母求导得 $4x^3$：$$\\text{原式} = \\lim_{x \\to 0} \\frac{x\\ln(1+x^2)}{4x^3}$$",
+        "【第二步 · 等价无穷小替换】当 $x \\to 0$ 时，$x^2 \\to 0$，故 $\\ln(1+x^2) \\sim x^2$。",
+        "【第三步 · 化简得结果】$$\\lim_{x \\to 0} \\frac{x \\cdot x^2}{4x^3} = \\frac{1}{4}$$"
+      ],
+      "pitfall": "分母 $x^4$ 求导后是 $4x^3$，别漏掉系数 $4$。"
+    },
+    {
+      "id": "online-der-106",
+      "category": "derivative",
+      "subType": "隐函数在某点的切线斜率（联网新题）",
+      "difficulty": "提高",
+      "prompt": "设由方程 $e^y + xy - e = 0$ 确定隐函数 $y = y(x)$，求 $y'(0)$：",
+      "options": [
+        "$-\\frac{1}{e}$",
+        "$\\frac{1}{e}$",
+        "$-1$",
+        "$-e$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "-\\frac{1}{e}",
+      "hint": "先将 $x=0$ 代入原方程求出 $y(0)=1$，再两边对 $x$ 求导代入 $(0, 1)$。",
+      "steps": [
+        "【第一步 · 先求切点纵坐标 $y(0)$】将 $x = 0$ 代入原方程 $e^y + 0 - e = 0$，解得 $e^y = e \\implies y(0) = 1$。",
+        "【第二步 · 方程两边对 $x$ 求导】注意 $y$ 是 $x$ 的函数，用链式法则与乘积法则得：$$e^y \\cdot y' + (1 \\cdot y + x \\cdot y') = 0$$",
+        "【第三步 · 代入 $x=0, y=1$ 求解 $y'(0)$】代入得 $e^1 \\cdot y'(0) + 1 + 0 = 0 \\implies y'(0) = -\\frac{1}{e}$。"
+      ],
+      "pitfall": "求隐函数某点导数时，第一步永远是先把 $x_0$ 代回原方程算出 $y_0$！"
+    },
+    {
+      "id": "online-der-107",
+      "category": "derivative",
+      "subType": "参数方程二阶导数（联网新题）",
+      "difficulty": "提高",
+      "prompt": "设曲线由参数方程 $\\begin{cases} x = t - \\sin t \\\\ y = 1 - \\cos t \\end{cases}$ 给出，求 $t = \\frac{\\pi}{2}$ 时的二阶导数 $\\frac{d^2y}{dx^2}$：",
+      "options": [
+        "$-1$",
+        "$1$",
+        "$-\\frac{1}{2}$",
+        "$0$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "-1",
+      "hint": "先求一阶导 $\\frac{dy}{dx} = \\frac{\\sin t}{1-\\cos t}$，再用 $\\frac{d^2y}{dx^2} = \\frac{\\frac{d}{dt}(dy/dx)}{dx/dt}$。",
+      "steps": [
+        "【第一步 · 求一阶导数 $\\frac{dy}{dx}$】$\\frac{dx}{dt} = 1 - \\cos t$，$\\frac{dy}{dt} = \\sin t$，故：$$\\frac{dy}{dx} = \\frac{\\sin t}{1 - \\cos t}$$",
+        "【第二步 · 对 $t$ 求导并再除以 $\\frac{dx}{dt}$】$$\\frac{d}{dt}\\left(\\frac{\\sin t}{1-\\cos t}\\right) = \\frac{\\cos t(1-\\cos t) - \\sin t(\\sin t)}{(1-\\cos t)^2} = \\frac{\\cos t - 1}{(1-\\cos t)^2} = -\\frac{1}{1-\\cos t}$$再除以 $\\frac{dx}{dt} = 1 - \\cos t$，得 $\\frac{d^2y}{dx^2} = -\\frac{1}{(1-\\cos t)^2}$。",
+        "【第三步 · 代入 $t = \\frac{\\pi}{2}$】因 $\\cos\\frac{\\pi}{2} = 0$，代入得 $\\frac{d^2y}{dx^2}\\Big|_{t=\\frac{\\pi}{2}} = -\\frac{1}{(1-0)^2} = -1$。"
+      ],
+      "pitfall": "参数方程二阶导数对 $t$ 求导后千万别忘了再除以一次 $\\frac{dx}{dt}$！"
+    },
+    {
+      "id": "online-der-108",
+      "category": "derivative",
+      "subType": "高阶导数莱布尼茨公式（联网新题）",
+      "difficulty": "提高",
+      "prompt": "设 $f(x) = x^2 e^{2x}$，求 $f^{(10)}(0)$：",
+      "options": [
+        "$90 \\times 2^8$",
+        "$45 \\times 2^8$",
+        "$2^{10}$",
+        "$90 \\times 2^{10}$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "90 \\times 2^8",
+      "hint": "套用莱布尼茨公式 $(uv)^{(10)}$，由于 $(x^2)''' = 0$，只需算含 $(x^2)'' = 2$ 在 $x=0$ 处非零的那一项！",
+      "steps": [
+        "【第一步 · 选定莱布尼茨展开非零项】设 $u = x^2, \\; v = e^{2x}$。在 $x = 0$ 处，$u(0)=0, \\; u'(0)=0, \\; u''(0)=2$，三阶及以上导数恒为 $0$。因此展开式中只有 $k=2$ 那一项不为零！",
+        "【第二步 · 写出 $k=2$ 项公式】$$f^{(10)}(0) = C_{10}^2 \\cdot u''(0) \\cdot v^{(8)}(0)$$",
+        "【第三步 · 代入数值计算】$C_{10}^2 = \\frac{10\\times 9}{2} = 45$，$u''(0) = 2$，$v^{(8)}(x) = 2^8 e^{2x} \\implies v^{(8)}(0) = 2^8$，相乘得 $45 \\times 2 \\times 2^8 = 90 \\times 2^8$。"
+      ],
+      "pitfall": "在 $x=0$ 处求高阶导数，抓准非零幂次项（或用泰勒系数 $a_n = \\frac{f^{(n)}(0)}{n!}$）能秒杀。"
+    },
+    {
+      "id": "online-ind-109",
+      "category": "indefinite",
+      "subType": "反三角分部积分（联网新题）",
+      "difficulty": "提高",
+      "prompt": "求不定积分：$$\\int \\arctan x \\, dx$$",
+      "options": [
+        "$x\\arctan x - \\frac{1}{2}\\ln(1 + x^2) + C$",
+        "$x\\arctan x + \\frac{1}{2}\\ln(1 + x^2) + C$",
+        "$x\\arctan x - \\ln(1 + x^2) + C$",
+        "$\\frac{1}{1 + x^2} + C$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "x\\arctan x - \\frac{1}{2}\\ln(1 + x^2) + C",
+      "hint": "直接对 $u = \\arctan x, \\; dv = dx$ 使用分部积分法，剩余积分凑 $d(1+x^2)$。",
+      "steps": [
+        "【第一步 · 分部积分展开】令 $u = \\arctan x, \\; v = x$，由 $\\int u\\,dv = uv - \\int v\\,du$ 得：$$\\int \\arctan x\\,dx = x\\arctan x - \\int x \\cdot \\frac{1}{1+x^2}\\,dx$$",
+        "【第二步 · 凑微分算后半项】注意到 $x\\,dx = \\frac{1}{2}d(1+x^2)$，故：$$\\int \\frac{x}{1+x^2}\\,dx = \\frac{1}{2}\\int \\frac{d(1+x^2)}{1+x^2} = \\frac{1}{2}\\ln(1+x^2) + C$$",
+        "【第三步 · 合并结果】原积分 $= x\\arctan x - \\frac{1}{2}\\ln(1+x^2) + C$。"
+      ],
+      "pitfall": "凑 $d(1+x^2)$ 时有一个 $\\frac{1}{2}$ 系数，极易漏掉！"
+    },
+    {
+      "id": "online-ind-110",
+      "category": "indefinite",
+      "subType": "根式换元法（联网新题）",
+      "difficulty": "提高",
+      "prompt": "求不定积分：$$\\int \\frac{1}{1 + \\sqrt{x}} \\, dx$$",
+      "options": [
+        "$2\\sqrt{x} - 2\\ln(1 + \\sqrt{x}) + C$",
+        "$2\\sqrt{x} + 2\\ln(1 + \\sqrt{x}) + C$",
+        "$\\sqrt{x} - \\ln(1 + \\sqrt{x}) + C$",
+        "$2\\ln(1 + \\sqrt{x}) + C$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "2\\sqrt{x} - 2\\ln(1 + \\sqrt{x}) + C",
+      "hint": "令 $t = \\sqrt{x}$（$x = t^2, \\; dx = 2t\\,dt$），去根号后拆项积分。",
+      "steps": [
+        "【第一步 · 根式换元去根号】令 $t = \\sqrt{x} \\ge 0$，则 $x = t^2$，$dx = 2t\\,dt$，代入得：$$\\int \\frac{2t}{1 + t}\\,dt$$",
+        "【第二步 · 分子加一减一拆项】$$2\\int \\frac{(t + 1) - 1}{1 + t}\\,dt = 2\\int \\left(1 - \\frac{1}{1 + t}\\right)dt = 2t - 2\\ln(1 + t) + C$$",
+        "【第三步 · 回代 $t = \\sqrt{x}$】得 $2\\sqrt{x} - 2\\ln(1 + \\sqrt{x}) + C$。"
+      ],
+      "pitfall": "换元 $x = t^2$ 时，$dx = 2t\\,dt$，千万别把 $dx$ 直接写成 $dt$！"
+    },
+    {
+      "id": "online-def-111",
+      "category": "definite",
+      "subType": "柱壳法绕y轴旋转体体积（联网新题）",
+      "difficulty": "提高",
+      "prompt": "求曲线 $y = \\sin x$（$0 \\le x \\le \\pi$）与 $x$ 轴围成的图形绕 $y$ 轴旋转一周所得旋转体的体积 $V_y$：",
+      "options": [
+        "$2\\pi^2$",
+        "$\\pi^2$",
+        "$4\\pi$",
+        "$2\\pi$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "2\\pi^2",
+      "hint": "绕 $y$ 轴优先套柱壳法公式 $V_y = 2\\pi\\int_0^\\pi x \\sin x\\,dx$，一次分部积分即出。",
+      "steps": [
+        "【第一步 · 列柱壳法积分式】绕 $y$ 轴旋转体积公式为 $V_y = 2\\pi\\int_a^b x|y|\\,dx$，在 $[0,\\pi]$ 上 $\\sin x \\ge 0$，故：$$V_y = 2\\pi\\int_0^\\pi x\\sin x\\,dx$$",
+        "【第二步 · 分部积分计算】将 $\\sin x\\,dx$ 凑为 $-d(\\cos x)$：$$\\int_0^\\pi x\\sin x\\,dx = \\big[-x\\cos x\\big]_0^\\pi + \\int_0^\\pi \\cos x\\,dx = (-\\pi\\cos\\pi - 0) + \\big[\\sin x\\big]_0^\\pi = \\pi + 0 = \\pi$$",
+        "【第三步 · 乘回 $2\\pi$ 得体积】$V_y = 2\\pi \\times \\pi = 2\\pi^2$。"
+      ],
+      "pitfall": "$\\cos\\pi = -1$，因此 $-\\pi\\cos\\pi = +\\pi$。"
+    },
+    {
+      "id": "online-def-112",
+      "category": "definite",
+      "subType": "区间再现对称定积分（联网新题）",
+      "difficulty": "提高",
+      "prompt": "计算定积分：$$I = \\int_{0}^{\\frac{\\pi}{2}} \\frac{\\sqrt{\\sin x}}{\\sqrt{\\sin x} + \\sqrt{\\cos x}} \\, dx$$",
+      "options": [
+        "$\\frac{\\pi}{4}$",
+        "$\\frac{\\pi}{2}$",
+        "$1$",
+        "$\\frac{\\pi}{6}$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "\\frac{\\pi}{4}",
+      "hint": "做区间再现换元 $x = \\frac{\\pi}{2} - t$，把新旧两个积分相加得 $2I = \\int_0^{\\pi/2} 1\\,dx$！",
+      "steps": [
+        "【第一步 · 区间再现换元】令 $x = \\frac{\\pi}{2} - t$，则 $dx = -dt$，上下限从 $0 \\to \\frac{\\pi}{2}$ 变为 $\\frac{\\pi}{2} \\to 0$，且 $\\sin(\\frac{\\pi}{2}-t)=\\cos t, \\; \\cos(\\frac{\\pi}{2}-t)=\\sin t$：$$I = \\int_0^{\\frac{\\pi}{2}} \\frac{\\sqrt{\\cos t}}{\\sqrt{\\cos t} + \\sqrt{\\sin t}}\\,dt$$",
+        "【第二步 · 原式与换元式相加】把定积分哑变量 $t$ 写回 $x$，两式相加：$$2I = \\int_0^{\\frac{\\pi}{2}} \\frac{\\sqrt{\\sin x} + \\sqrt{\\cos x}}{\\sqrt{\\sin x} + \\sqrt{\\cos x}}\\,dx = \\int_0^{\\frac{\\pi}{2}} 1\\,dx = \\frac{\\pi}{2}$$",
+        "【第三步 · 除以 $2$ 得答案】$I = \\frac{\\pi}{4}$。"
+      ],
+      "pitfall": "凡是在 $[0, \\frac{\\pi}{2}]$ 上关于 $\\sin x, \\cos x$ 对称的商式积分，第一时间想 $x = \\frac{\\pi}{2} - t$！"
+    },
+    {
+      "id": "online-ode-113",
+      "category": "ode",
+      "subType": "可降阶二阶微分方程（联网新题）",
+      "difficulty": "提高",
+      "prompt": "求初值问题 $\\begin{cases} y'' = 2y y' \\\\ y(0) = 1, \\; y'(0) = 1 \\end{cases}$ 的特解：",
+      "options": [
+        "$y = \\frac{1}{1 - x}$",
+        "$y = \\frac{1}{1 + x}$",
+        "$y = e^x$",
+        "$y = \\tan(x + \\frac{\\pi}{4})$"
+      ],
+      "correctIndex": 0,
+      "answerLatex": "y = \\frac{1}{1 - x}",
+      "hint": "注意到 $2y y' = (y^2)'$，直接两边对 $x$ 积分一次即可降阶为一阶可分离变量方程！",
+      "steps": [
+        "【第一步 · 观察全导数直接积分降阶】因为 $(y^2)' = 2y y'$，方程 $y'' = 2y y'$ 两边同时对 $x$ 积分得：$$y' = y^2 + C_1$$代入初值 $x=0$ 时 $y=1, \\; y'=1$，得 $1 = 1^2 + C_1 \\implies C_1 = 0$，即 $y' = y^2$。",
+        "【第二步 · 分离变量积分】将 $\\frac{dy}{dx} = y^2$ 分离变量为 $\\frac{dy}{y^2} = dx$，两边积分得：$$-\\frac{1}{y} = x + C_2$$",
+        "【第三步 · 代入初值定 $C_2$】代入 $y(0) = 1$ 得 $-1 = 0 + C_2 \\implies C_2 = -1$，故 $-\\frac{1}{y} = x - 1 \\implies y = \\frac{1}{1 - x}$。"
+      ],
+      "pitfall": "第一次降阶算出 $y' = y^2 + C_1$ 后立刻代入初值定出 $C_1=0$，比带着 $C_1$ 硬积简单十倍！"
+    },
+    {
+      "id": "online-proof-114",
+      "category": "proof",
+      "subType": "积分中值与罗尔定理双中值证明（联网新题）",
+      "difficulty": "提高",
+      "isLong": true,
+      "prompt": "【考研经典证明大题】设函数 $f(x)$ 在 $[0, 1]$ 上连续，在 $(0, 1)$ 内可导，且 $f(1) = 2\\int_0^{1/2} f(x)\\,dx$。证明：至少存在一点 $\\xi \\in (0, 1)$，使得 $f'(\\xi) = 0$。",
+      "answerLatex": "\\exists \\eta \\in [0, \\tfrac{1}{2}],\\; f(\\eta)=f(1) \\implies \\text{在 }[\\eta,1]\\text{ 用罗尔定理得 }f'(\\xi)=0",
+      "hint": "先在 $[0, \\frac{1}{2}]$ 上对右侧定积分使用积分中值定理，把积分变成某个函数值 $f(\\eta)$！",
+      "steps": [
+        "【采分点1 · 用积分中值定理消去积分号】因 $f(x)$ 在 $[0, \\frac{1}{2}]$ 上连续，由定积分中值定理，存在 $\\eta \\in [0, \\frac{1}{2}]$，使得：$$\\int_0^{1/2} f(x)\\,dx = f(\\eta)\\cdot\\left(\\frac{1}{2} - 0\\right) = \\frac{1}{2}f(\\eta)$$",
+        "【采分点2 · 得到两点函数值相等】代入题设条件 $f(1) = 2\\int_0^{1/2} f(x)\\,dx$，得：$$f(1) = 2 \\cdot \\frac{1}{2}f(\\eta) = f(\\eta)$$其中 $\\eta \\le \\frac{1}{2} < 1$。",
+        "【采分点3 · 套用罗尔定理得证】因为 $f(x)$ 在闭区间 $[\\eta, 1] \\subset [0, 1]$ 上连续，在开区间 $(\\eta, 1)$ 内可导，且端点值 $f(\\eta) = f(1)$，由罗尔定理知：存在 $\\xi \\in (\\eta, 1) \\subset (0, 1)$，使得 $f'(\\xi) = 0$。证毕。"
+      ],
+      "pitfall": "条件里出现“某点函数值 $=$ 某区间积分平均值”时，标准第一招就是用积分中值定理找 $f(\\eta)$！"
+    },
+    {
+      "id": "online-app-115",
+      "category": "application",
+      "subType": "面积与旋转体体积综合应用（联网新题）",
+      "difficulty": "提高",
+      "isLong": true,
+      "prompt": "【几何综合应用大题】过曲线 $y = x^2$（$x \\ge 0$）上一点 $P(a, a^2)$（$a > 0$）作切线 $L$。已知切线 $L$、曲线 $y = x^2$ 以及 $y$ 轴所围成平面图形的面积为 $\\frac{8}{3}$，求常数 $a$ 的值，并求该平面图形绕 $y$ 轴旋转一周所得旋转体的体积 $V_y$。",
+      "answerLatex": "a = 2,\\quad V_y = \\frac{8\\pi}{3}",
+      "hint": "先写出切线方程 $y = 2ax - a^2$，在 $[0, a]$ 上对“上曲线减下切线”积分求 $a$，再用柱壳法求 $V_y$。",
+      "steps": [
+        "【采分点1 · 求切线方程】由 $y' = 2x$ 知在 $P(a, a^2)$ 处切线斜率为 $2a$，切线 $L$ 的方程为：$$y - a^2 = 2a(x - a) \\implies y = 2ax - a^2$$",
+        "【采分点2 · 列面积定积分求常数 $a$】在区间 $[0, a]$ 上，上边界曲线减去下边界切线为 $x^2 - (2ax - a^2) = (x - a)^2 \\ge 0$，故围成面积为：$$S = \\int_0^a (x - a)^2\\,dx = \\left[\\frac{1}{3}(x - a)^3\\right]_0^a = 0 - \\left(-\\frac{a^3}{3}\\right) = \\frac{a^3}{3}$$由题意 $\\frac{a^3}{3} = \\frac{8}{3}$，解得 $a^3 = 8 \\implies a = 2$。",
+        "【采分点3 · 柱壳法求绕 $y$ 轴旋转体积】绕 $y$ 轴旋转套柱壳法公式 $V_y = 2\\pi\\int_0^a x(x - a)^2\\,dx$，展开 $x(x^2 - 2ax + a^2) = x^3 - 2ax^2 + a^2 x$ 后积分：$$V_y = 2\\pi\\left[\\frac{1}{4}x^4 - \\frac{2a}{3}x^3 + \\frac{a^2}{2}x^2\\right]_0^a = 2\\pi a^4\\left(\\frac{1}{4} - \\frac{2}{3} + \\frac{1}{2}\\right) = \\frac{\\pi}{6}a^4$$将 $a = 2$ 代入得 $V_y = \\frac{\\pi}{6}\\times 16 = \\frac{8\\pi}{3}$。"
+      ],
+      "pitfall": "用柱壳法 $V_y = 2\\pi\\int_0^a x[y_{\\text{上}} - y_{\\text{下}}]dx$ 比把切线和抛物线拆成两段对 $y$ 积分省事得多！"
     }
   ]
 }

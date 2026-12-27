@@ -93,10 +93,15 @@
             <button class="seg-btn active" data-mode="choice">选项速刷</button>
             <button class="seg-btn" data-mode="self">手算自测</button>
           </div>
-          <label class="switch-label" title="开启后穿插参数随机生成的无限新题">
+          <label class="switch-label" title="开启后穿插参数与函数随机生成的无限新题（基础与提高均支持）">
             <input type="checkbox" id="chkDynamic" checked />
             <span>随机新参数</span>
           </label>
+          <label class="switch-label switch-live-ai" title="开启后：做当前题时后台自动调用 AI 实时接入全新未见过的题目，点下一题零等待秒出新题！">
+            <input type="checkbox" id="chkLiveAi" checked />
+            <span>⚡ 实时接入新题</span>
+          </label>
+          <span class="live-stream-badge" id="liveStreamStatus" title="点击可立即触发一次后台补新题">未刷优先 · 选项乱序</span>
         </div>
       </div>
 
