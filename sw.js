@@ -1,5 +1,5 @@
 // 同济高数上 · PWA 离线缓存服务（支持断网秒开刷题 + 缓存 KaTeX 公式字体）
-const CACHE_NAME = 'tongji-math-pwa-v14';
+const CACHE_NAME = 'tongji-math-pwa-v15';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './questions_extra_part1.js',
   './questions_extra_part2.js',
   './questions_extra_part3.js',
+  './cloud_sync.js',
   './app.js',
   './remote_bank_sample.json',
   './app_icon.png',

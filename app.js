@@ -68,7 +68,7 @@
     $('remoteBankUrl').value = state.onlineBank.sourceUrl || './remote_bank_sample.json';
   }
 
-  function saveState() {
+  function saveState(opts) {
     localStorage.setItem(
       STATE_KEY,
       JSON.stringify({
@@ -80,11 +80,17 @@
       })
     );
     updateCounters();
+    if (!(opts && opts.skipSync) && window.SuiteCloudSync) {
+      window.SuiteCloudSync.notifyLocalChange();
+    }
   }
 
-  function saveOnlineBank() {
+  function saveOnlineBank(opts) {
     localStorage.setItem(ONLINE_BANK_KEY, JSON.stringify(state.onlineBank));
     updateCounters();
+    if (!(opts && opts.skipSync) && window.SuiteCloudSync) {
+      window.SuiteCloudSync.notifyLocalChange();
+    }
   }
 
   function getAiConfig() {
@@ -1735,6 +1741,61 @@
     initScratchpad();
     bindEvents();
     loadQuestion();
+
+    if (window.SuiteCloudSync) {
+      window.SuiteCloudSync.register({
+        appId: 'math',
+        appName: '同济高数上 · 智能刷题学习台',
+        fileName: 'tongji-math-sync.json',
+        exportPayload(meta, H) {
+          return {
+            stats: state.stats,
+            _cntTotal: H.prepareLocalCounter(meta, 'total', state.stats.total),
+            _cntCorrect: H.prepareLocalCounter(meta, 'correct', state.stats.correct),
+            wrongBank: state.wrongBank || [],
+            _trWrong: H.prepareLocalListTrack(meta, 'wrong', state.wrongBank || [], q => q && q.id),
+            favBank: state.favBank || [],
+            _trFav: H.prepareLocalListTrack(meta, 'fav', state.favBank || [], q => q && q.id),
+            notes: state.notes || {},
+            weakMap: state.weakMap || {},
+            onlineBank: state.onlineBank || { questions: [] }
+          };
+        },
+        importAndMerge(remote, meta, H) {
+          if (!remote || typeof remote !== 'object') return;
+          const rs = remote.stats || {};
+          const tot = H.mergeCounter(meta, 'total', state.stats.total, remote._cntTotal, rs.total);
+          const cor = Math.min(tot, H.mergeCounter(meta, 'correct', state.stats.correct, remote._cntCorrect, rs.correct));
+          state.stats = {
+            total: tot,
+            correct: cor,
+            streak: Math.max(state.stats.streak || 0, rs.streak || 0)
+          };
+          state.wrongBank = H.mergeTrackedList(meta, 'wrong', state.wrongBank || [], remote.wrongBank || [], remote._trWrong, q => q && q.id).slice(0, 150);
+          state.favBank = H.mergeTrackedList(meta, 'fav', state.favBank || [], remote.favBank || [], remote._trFav, q => q && q.id).slice(0, 150);
+          state.notes = Object.assign({}, remote.notes || {}, state.notes || {});
+          if (remote.weakMap && typeof remote.weakMap === 'object') {
+            Object.keys(remote.weakMap).forEach(k => {
+              state.weakMap[k] = Math.max(Number(state.weakMap[k]) || 0, Number(remote.weakMap[k]) || 0);
+            });
+          }
+          if (remote.onlineBank && Array.isArray(remote.onlineBank.questions)) {
+            const seen = new Set((state.onlineBank.questions || []).map(q => q && q.id));
+            remote.onlineBank.questions.forEach(q => {
+              if (q && q.id && !seen.has(q.id)) {
+                state.onlineBank.questions.push(q);
+                seen.add(q.id);
+              }
+            });
+          }
+          saveState({ skipSync: true });
+          saveOnlineBank({ skipSync: true });
+          if (state.view === 'review') renderReviewList();
+          updateFavButton();
+          updateWrongButton();
+        }
+      });
+    }
     // 联网时静默检查一次在线题库源（若走 HTTP 服务则自动合并最新题）
     if (navigator.onLine && location.protocol.startsWith('http')) {
       pullRemoteBank(true);
