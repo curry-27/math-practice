@@ -2300,6 +2300,13 @@
 
     if (window.SuiteCloudSync) {
       window.SuiteCloudSync.register({
+        openHub(due) {
+          if (!due) return true;
+          renderSchedule();
+          if ($('reviewDue').disabled) return false;
+          $('reviewDue').click();
+          return true;
+        },
         appId: 'math',
         appName: '同济高数上 · 智能刷题学习台',
         fileName: 'tongji-math-sync.json',
