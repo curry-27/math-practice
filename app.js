@@ -39,7 +39,6 @@
       questions: [],
       answers: [],
       index: 0,
-      timerId: null,
       secondsLeft: 0
     }
   };
@@ -1654,23 +1653,19 @@
     state.exam.index = 0;
     state.exam.secondsLeft = count * 120; // 每题 2 分钟
 
+    resumePaper();
+  }
+
+  function resumePaper(deadline) {
     $('examSetupCard').classList.add('hidden');
     $('examResultCard').classList.add('hidden');
     $('examRunningCard').classList.remove('hidden');
-
-    if (state.exam.timerId) clearInterval(state.exam.timerId);
-    state.exam.timerId = setInterval(() => {
-      state.exam.secondsLeft--;
-      const m = String(Math.floor(state.exam.secondsLeft / 60)).padStart(2, '0');
-      const s = String(state.exam.secondsLeft % 60).padStart(2, '0');
-      $('examTimer').textContent = `${m}:${s}`;
-      if (state.exam.secondsLeft <= 0) finishExam();
-    }, 1000);
-
     renderExamQuestion();
+    Study.exam.run(state.exam, state.exam.secondsLeft, finishExam, deadline);
   }
 
   function renderExamQuestion() {
+    Study.exam.save();
     const ex = state.exam;
     const q = ex.questions[ex.index];
     $('examProgressText').textContent = `第 ${ex.index + 1} / ${ex.questions.length} 题（${window.MathBank.CATEGORIES[q.category]?.short || '高数'}）`;
@@ -1685,6 +1680,7 @@
       btn.innerHTML = `<span class="option-key">${letters[i]}</span><span class="opt-txt"></span>`;
       btn.querySelector('.opt-txt').textContent = opt;
       btn.addEventListener('click', () => {
+        if (!Study.exam.canAnswer()) return;
         ex.answers[ex.index] = i;
         renderExamQuestion();
       });
@@ -1710,7 +1706,7 @@
   function finishExam() {
     if (state.exam.finished) return;
     state.exam.finished = true;
-    if (state.exam.timerId) clearInterval(state.exam.timerId);
+    Study.exam.stop();
     const ex = state.exam;
     let right = 0;
     const breakdown = $('examBreakdown');
@@ -2347,6 +2343,8 @@
     // 快捷键
     document.addEventListener('keydown', e => {
       if (state.view !== 'practice') return;
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.key === 'Enter' && e.target.closest('button, a, summary, [contenteditable]')) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (['1', '2', '3', '4'].includes(e.key) && state.mode === 'choice' && !state.answered) {
         submitChoice(Number(e.key) - 1);
@@ -2443,6 +2441,12 @@
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
+    const savedExam = Study.exam.restore();
+    if (savedExam) {
+      state.exam = savedExam.paper;
+      switchView('exam');
+      resumePaper(savedExam.deadline);
+    }
     setTimeout(() => renderMath(document.body), 400);
   });
 })();
@@ -2458,7 +2462,7 @@
       return;
     }
     const button = e.target.closest('button');
-    last = button && /^(btnSubmitExam|btnQuitExam|btnSubmitQuiz|btnQuizNext|btnNextQ|btnNextWord|btnNext|btnStartQuiz|btnStartExam|btnRevealSelf|btnRevealAnswer)$/.test(button.id)
+    last = button && /^(btnSubmitExam|btnQuitExam|btnSubmitQuiz|btnQuizNext|btnExamNext|btnNextQ|btnNextWord|btnNext|btnStartQuiz|btnStartExam|btnRevealSelf|btnRevealAnswer)$/.test(button.id)
       ? { time: e.timeStamp, x: e.clientX, y: e.clientY } : null;
   }, true);
 })();
