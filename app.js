@@ -410,15 +410,19 @@
   }
 
   // ==================== 智能薄弱点追踪与富文本数学渲染 ====================
-  function recordTopicResult(q, isCorrect) {
+  function recordTopicResult(q, isCorrect, exam = false) {
+    const practiceLog = !exam && globalThis.Study;
+    if (practiceLog && q) practiceLog.record(q, isCorrect);
+    const guessed = practiceLog && ['纯猜','提示','犹豫'].includes(practiceLog.confidence);
     if (!q || !q.category) return;
     const sub = String(q.subType || '基础题型').replace(/（随机.*?）|（联网新题）/g, '').trim() || '核心题型';
     const key = `${q.category}||${sub}`;
     const cur = state.weakMap[key] || { category: q.category, subType: sub, total: 0, wrong: 0, lastAt: 0 };
     const now = Date.now();
     state.weakMap[key] = progress.record(cur, window.SuiteCloudSync?.getDeviceId?.() || 'offline', isCorrect, now);
+    if (guessed && isCorrect) addWrong(q);
     if (!isCorrect || state.wrongBank.some(item => item.id === q.id)) {
-      state.reviews[q.id] = progress.schedule(state.reviews[q.id], isCorrect, now);
+      state.reviews[q.id] = progress.schedule(state.reviews[q.id], isCorrect && !guessed, now);
     }
   }
 
@@ -839,6 +843,7 @@
     }
 
     state.currentQ = nextQ;
+    globalThis.Study?.start(nextQ, 'qPrompt');
     state.answered = false;
 
     const cur = state.currentQ;
@@ -1348,7 +1353,7 @@
     // 离线或尚未填 API Key 时，直接走本地题库同考点兜底，确保永远可用
     if (!hasAi) {
       const localSim = pickLocalSimilarQuestion(cur);
-      loadQuestion(localSim);
+      loadQuestion(Study.variant(localSim, cur));
       return;
     }
 
@@ -1405,11 +1410,11 @@
       state.onlineBank.questions.unshift(validQ);
       state.onlineBank.lastSync = new Date().toLocaleString('zh-CN');
       saveOnlineBank();
-      loadQuestion(validQ);
+      loadQuestion(Study.variant(validQ, cur));
     } catch (e) {
       // 如果 AI 暂时不可用，体面地提示并允许用户决定或直接降级
       alert(`AI 同考点变式生成失败（${e.message}），已自动从本地题库为你抽出一道同考点题！`);
-      loadQuestion(pickLocalSimilarQuestion(cur));
+      loadQuestion(Study.variant(pickLocalSimilarQuestion(cur), cur));
     } finally {
       btn.disabled = false;
       btn.textContent = '同考点变式';
@@ -1651,7 +1656,7 @@
     ex.questions.forEach((q, i) => {
       const ok = ex.answers[i] === q.correctIndex;
       markQuestionSeen(q);
-      recordTopicResult(q, ok);
+      recordTopicResult(q, ok, true);
       if (ok) right++;
       else addWrong(q);
 
@@ -1762,7 +1767,7 @@
   }
 
   function downloadFile(name, content, mime) {
-    const blob = new Blob([content], { type: mime });
+    const blob = new Blob([mime.startsWith('text/') ? '\uFEFF' : '', content], { type: mime });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -2006,6 +2011,7 @@
     });
 
     $('btnHint').addEventListener('click', () => {
+      globalThis.Study?.hint();
       $('hintBox').classList.toggle('hidden');
       renderMath($('hintBox'));
     });
@@ -2030,7 +2036,7 @@
       saveState();
       $('selfJudge').classList.add('hidden');
       $('resultBanner').className = 'result-banner ok';
-      $('resultBanner').textContent = '✓ 已记录掌握！';
+      $('resultBanner').textContent = '✓ 已记录本次自评';
     });
 
     $('btnMarkWrong').addEventListener('click', () => {
@@ -2218,6 +2224,7 @@
     });
     $('btnExportJson').addEventListener('click', () => {
       const payload = {
+        studyLog: globalThis.Study?.exportLog(),
         exportedAt: new Date().toISOString(),
         stats: state.stats,
         wrongBank: state.wrongBank,
@@ -2237,7 +2244,8 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const d = JSON.parse(reader.result);
+          const d = JSON.parse(Study.decode(reader.result));
+          globalThis.Study?.importLog(d.studyLog);
           if (d.stats) state.stats = d.stats;
           if (Array.isArray(d.wrongBank)) state.wrongBank = d.wrongBank;
           if (Array.isArray(d.favBank)) state.favBank = d.favBank;
@@ -2253,7 +2261,7 @@
           alert('数据导入成功！');
         } catch (_) { alert('JSON 文件格式不正确'); }
       };
-      reader.readAsText(file);
+      reader.readAsArrayBuffer(file);
     });
     $('btnResetStats').addEventListener('click', () => {
       if (!confirm('确认重置做题统计（已刷数、正确率、连胜）吗？')) return;

@@ -12,10 +12,9 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <title>同济高数上 · 智能刷题学习台</title>
   <!-- 优先国内直连 KaTeX CDN，失败自动回退 jsDelivr -->
-  <link rel="stylesheet" href="https://cdn.staticfile.net/KaTeX/0.16.9/katex.min.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css'" />
-  <script defer src="https://cdn.staticfile.net/KaTeX/0.16.9/katex.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';document.head.appendChild(s)"></script>
-  <script defer src="https://cdn.staticfile.net/KaTeX/0.16.9/contrib/auto-render.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js';document.head.appendChild(s)"></script>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="study.css">
 </head>
 <body>
   <div class="app-container">
@@ -162,7 +161,7 @@
             <!-- 手算模式自评 -->
             <div class="self-judge hidden" id="selfJudge">
               <span>这道题掌握了吗？</span>
-              <button class="btn btn-success" id="btnMarkRight">算对了（已掌握）</button>
+              <button class="btn btn-success" id="btnMarkRight">算对了</button>
               <button class="btn btn-danger" id="btnMarkWrong">算错了（加入错题本）</button>
             </div>
           </div>
@@ -478,6 +477,9 @@
   <script src="questions_extra_part1.js"></script>
   <script src="questions_extra_part2.js"></script>
   <script src="questions_extra_part3.js"></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="vendor/katex/auto-render.min.js"></script>
+  <script src="study.js" data-subject="math"></script>
   <script src="cloud_sync.js"></script>
   <script src="progress.js"></script>
   <script src="app.js"></script>

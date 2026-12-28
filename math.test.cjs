@@ -58,3 +58,13 @@ test('复习间隔递增，答错后重置', () => {
   }
   assert.equal(p.schedule(plan, false, 1).due, 600001);
 });
+
+test('离线 KaTeX 能解析全部内置题目中的美元符号公式',()=>{
+  const katex=require('./vendor/katex/katex.min.js');
+  for(const q of bank.STATIC_QUESTIONS){
+    for(const text of [q.prompt,q.answerLatex,...q.steps,...q.options||[],q.hint,q.pitfall]){
+      for(const m of String(text).matchAll(/\$([^$]+)\$/g))
+        assert.doesNotThrow(()=>katex.renderToString(m[1],{strict:false}),q.id);
+    }
+  }
+});

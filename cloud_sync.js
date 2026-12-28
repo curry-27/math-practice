@@ -345,6 +345,7 @@
           runtime.applyingRemote = true;
           try {
             adapter.importAndMerge(remoteObj, meta, SuiteSyncHelpers);
+            window.Study?.importLog(remoteObj.studyLog);
             saveAppMeta(adapter.appId, meta);
           } finally {
             runtime.applyingRemote = false;
@@ -356,6 +357,7 @@
       if (mode !== 'pull-only') {
         runtime.dirty = false;
         const payloadObj = adapter.exportPayload(meta, SuiteSyncHelpers);
+        if (window.Study) payloadObj.studyLog = window.Study.exportLog();
         payloadObj._syncedAt = new Date().toISOString();
         payloadObj._deviceId = getDeviceId();
 
