@@ -909,3 +909,14 @@ kbd {
     text-align: center;
   }
 }
+
+/* Safari: suppress double-tap zoom without blocking pinch-to-zoom. */
+html, body { touch-action: manipulation; }
+button, a, label, summary, .q-prompt, .solution-panel, .option-btn, .katex { touch-action: manipulation; }
+@media (pointer: coarse), (max-width: 850px) {
+  input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true] { font-size: 16px !important; }
+  .question-card, .q-prompt, .opt-txt, .steps-list li, .solution-panel { min-width: 0; max-width: 100%; }
+  .q-prompt, .steps-list li, .opt-txt, .answer-math, .rev-prompt, .rev-answer { overflow-x: auto; }
+  .katex-display { text-align:left; padding-block: 3px; }
+  .katex-display > .katex { width: max-content; min-width: 100%; }
+}

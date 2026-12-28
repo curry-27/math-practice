@@ -994,7 +994,7 @@ window.MathBank = (function () {
             `【第二步 · 逐项积分】$\\frac{1}{${2 * a}}\\big(\\ln|x - ${a}| - \\ln|x + ${a}|\\big) + C$。`,
             `【第三步 · 合并对数】利用 $\\ln A - \\ln B = \\ln\\frac{A}{B}$ 得 $${ans}$。`
           ],
-          pitfall: '系数是 $\\frac{1}{2a}=\\frac{1}{${2 * a}}$，且分子是 $x - a$、分母是 $x + a$！'
+          pitfall: `系数是 $\\frac{1}{2a}=\\frac{1}{${2 * a}}$，且分子是 $x - a$、分母是 $x + a$！`
         };
       }
     ],

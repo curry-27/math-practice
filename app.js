@@ -1,6 +1,7 @@
 // 同济高数上 · 智能刷题学习台（离线+联网实时更新题库、模考、错题收藏、公式速查、AI答疑）
 (function () {
   const progress = window.MathProgress;
+  const audit = window.MathAudit;
   const STATE_KEY = 'tongji_math_pro_state_v2';
   const AI_KEY = 'tongji_math_pro_ai_v2';
   const ONLINE_BANK_KEY = 'tongji_math_pro_online_bank_v2';
@@ -12,7 +13,7 @@
     difficulty: 'all',
     mode: 'choice',
     dynamicEnabled: true,
-    liveAiStream: true,
+    liveAiStream: false,
     currentQ: null,
     answered: false,
     stats: { total: 0, correct: 0, streak: 0 },
@@ -56,7 +57,7 @@
       state.noteTimes = saved.noteTimes || {};
       state.reviews = saved.reviews || {};
       if (Array.isArray(saved.seenIds)) state.seenIds = saved.seenIds;
-      if (typeof saved.liveAiStream === 'boolean') state.liveAiStream = saved.liveAiStream;
+      state.liveAiStream = saved.aiPracticeOptIn === true;
       if (saved.weakMap && typeof saved.weakMap === 'object') {
         const cleanWeak = {};
         Object.keys(saved.weakMap).forEach(k => {
@@ -99,7 +100,7 @@
           reviews: state.reviews,
           seenIds: state.seenIds,
           weakMap: state.weakMap,
-          liveAiStream: state.liveAiStream
+          aiPracticeOptIn: state.liveAiStream
         })
       );
     } catch (error) {
@@ -128,15 +129,18 @@
     }
   }
 
-  function getAllStaticPool() {
+  function getAllStaticPool(includeAI = false) {
     const map = new Map();
     window.MathBank.STATIC_QUESTIONS.forEach(q => map.set(q.id, q));
-    (state.onlineBank.questions || []).forEach(q => map.set(q.id, { ...q, isOnline: true }));
+    (state.onlineBank.questions || []).forEach(q => {
+      if (!q?.id || map.has(q.id) || (!includeAI && audit.ungraded({ ...q, isOnline: true }))) return;
+      map.set(q.id, { ...q, isOnline: true });
+    });
     return Array.from(map.values());
   }
 
   function updateCounters() {
-    const poolSize = getAllStaticPool().length;
+    const poolSize = getAllStaticPool(true).length;
     $('statTotal').textContent = state.stats.total;
     $('statRate').textContent =
       state.stats.total === 0 ? '--' : Math.round((state.stats.correct / state.stats.total) * 100) + '%';
@@ -257,7 +261,7 @@
   function getUnseenAiQuestions(cat = state.category, diff = state.difficulty) {
     const seen = new Set(state.seenIds || []);
     return (state.onlineBank.questions || []).filter(q => {
-      if (!q || !q.isAiGenerated || seen.has(q.id) || state.recentIds.includes(q.id)) return false;
+      if (!q || !audit.ungraded(q) || audit.conflict(q) || seen.has(q.id) || state.recentIds.includes(q.id)) return false;
       if (state.currentQ && q.id === state.currentQ.id) return false;
       if (cat !== 'all' && q.category !== cat) return false;
       if (diff !== 'all' && q.difficulty !== diff) return false;
@@ -501,7 +505,7 @@
   // 自动识别并修复未加 $...$ 包裹的裸露 LaTeX 公式（例如中文解析里直接出现 \lim、\frac、\to、x^2 - 4x = 0 等）
   function normalizeMathText(raw) {
     if (raw == null) return '';
-    let s = repairLatexEscapes(raw);
+    let s = audit.unwrap(repairLatexEscapes(raw));
     if (!s) return s;
 
     // 统一将 \[...\] 与 \(...\) 转为 $$...$$ 与 $...$
@@ -623,6 +627,7 @@
 
   function normalizeQuestionMath(q) {
     if (!q || typeof q !== 'object') return q;
+    audit.repair(q);
     if (q.prompt) q.prompt = normalizeMathText(q.prompt);
     if (Array.isArray(q.steps)) q.steps = q.steps.map(s => normalizeMathText(s));
     if (q.hint) q.hint = normalizeMathText(q.hint);
@@ -744,8 +749,13 @@
           { left: '$', right: '$', display: false },
           { left: '\\(', right: '\\)', display: false }
         ],
-        throwOnError: false
+        throwOnError: false,
+        maxSize: 15, maxExpand: 500, trust: false
       });
+      for (const el of target.querySelectorAll('.katex-error')) {
+        el.textContent='此公式无法解析，请换题';
+        el.classList.add('formula-warning');
+      }
     }
   }
 
@@ -825,11 +835,12 @@
     if (btn) btn.disabled = state.historyIndex <= 0;
   }
 
+  const gradedAttempts = new WeakMap();
   function loadQuestion(q, opts = {}) {
     const recordHistory = opts.recordHistory !== false;
     const rawNext = q || pickNextQuestion();
     // 新抽到的题目每次自动打乱 A/B/C/D 选项顺序（按「← 上一题」回看历史时保持刚才看到的选项顺序不变）
-    const nextQ = recordHistory ? shuffleQuestionOptions(rawNext) : normalizeQuestionMath(rawNext);
+    const nextQ = recordHistory ? shuffleQuestionOptions(rawNext) : rawNext;
     if (recordHistory) {
       if (state.historyIndex < state.history.length - 1) {
         state.history = state.history.slice(0, state.historyIndex + 1);
@@ -857,10 +868,15 @@
     if ($('qVariantTag')) $('qVariantTag').classList.toggle('hidden', !cur.isVariant);
     $('qOnlineTag').classList.toggle('hidden', !(cur.isOnline || cur.isAiGenerated));
 
+    const reference = audit.ungraded(cur);
+    $('qOnlineTag').textContent = reference ? 'AI 练习 · 未核验 · 不计分' : cur.correction ? '已勘误' : '联网新题';
+    $('solutionBox').querySelector('.std-answer .sec-label').textContent = reference ? 'AI 参考答案（未核验）' : '标准答案';
+    $('btnRevealAnswer').textContent = reference ? '查看参考解答（不计分）' : '核对标准解答与采分点';
     $('qPrompt').innerHTML = formatPromptHtml(cur.prompt);
     $('hintContent').textContent = normalizeMathText(cur.hint || '先判断所属题型，再套用公式。');
     $('hintBox').classList.add('hidden');
     $('solutionBox').classList.add('hidden');
+    for (const el of $('solutionBox').children) if (el.id!=='selfJudge') el.classList.remove('hidden');
     $('selfJudge').classList.add('hidden');
     $('aiReplyBox').classList.add('hidden');
     $('aiReplyBox').textContent = '';
@@ -873,6 +889,17 @@
     updatePrevButton();
     renderAnswerInputArea();
     renderMath($('questionCard'));
+    if ($('qPrompt').querySelector('.katex-error') || $('optionsArea').querySelector('.katex-error') && state.mode === 'choice' && !isLong) {
+      state.answered = true;
+      $('optionsArea').classList.add('hidden');
+      $('selfArea').classList.add('hidden');
+      $('qPrompt').textContent = '这道题的公式无法解析，已暂停判分。请点下一题。';
+    } else if (gradedAttempts.has(cur)) {
+      state.answered = true;
+      $('optionsArea').classList.add('hidden');
+      $('selfArea').classList.add('hidden');
+      showSolution('neutral',gradedAttempts.get(cur) ? '已作答正确 · 回看不重复计分' : '已作答有误 · 回看不重复计分');
+    }
     updateLiveStreamBadge();
     // 用户在看题/做题的同时，后台静默补充实时 AI 新题，保证点「下一题」永远有新鲜未见过的题！
     setTimeout(() => maybePrefetchLiveAiQuestions(false), 180);
@@ -930,7 +957,22 @@
   }
 
   function cleanAnswerLatex(str) {
-    return repairLatexEscapes(str).trim().replace(/^\$+|\$+$/g, '').replace(/^\\\[|\\\]$/g, '').replace(/^\\\(|\\\)$/g, '').trim();
+    return audit.unwrap(repairLatexEscapes(str)).trim().replace(/^\$+|\$+$/g, '').replace(/^\\\[|\\\]$/g, '').replace(/^\\\(|\\\)$/g, '').trim();
+  }
+
+  function showReference() {
+    const q=state.currentQ;
+    markQuestionSeen(q);
+    saveState();
+    const issue=audit.conflict(q);
+    if (issue) {
+      $('resultBanner').className='result-banner neutral';
+      $('resultBanner').textContent='本题存在矛盾：'+issue+'。已暂停判分，请换题。';
+      $('solutionBox').classList.remove('hidden');
+      for (const el of $('solutionBox').children) if (el.id!=='resultBanner') el.classList.add('hidden');
+      return;
+    }
+    showSolution('neutral','AI 参考解答未经独立核验，本次不判对错、不计分、不自动加入错题本。');
   }
 
   function showSolution(type, bannerText) {
@@ -959,10 +1001,18 @@
   }
 
   function submitChoice(idx) {
-    if (state.answered) return;
-    state.answered = true;
     const q = state.currentQ;
+    if (state.answered || !q?.options?.[idx] || q.isLong) return;
+    state.answered = true;
+    if (audit.ungraded(q)) {
+      $('optionsArea').querySelectorAll('.option-btn').forEach((btn,i)=>{
+        btn.disabled=true;
+        btn.classList.toggle('selected',i===idx);
+      });
+      return showReference();
+    }
     const ok = idx === q.correctIndex;
+    gradedAttempts.set(q, ok);
 
     $('optionsArea').querySelectorAll('.option-btn').forEach((btn, i) => {
       btn.disabled = true;
@@ -1008,12 +1058,12 @@
       const data = await resp.json();
       if (!Array.isArray(data.questions)) throw new Error('题库 JSON 缺少 questions 数组');
 
-      const existingIds = new Set(getAllStaticPool().map(q => q.id));
+      const existingIds = new Set(getAllStaticPool(true).map(q => q.id));
       let added = 0;
       const merged = [...(state.onlineBank.questions || [])];
       data.questions.forEach(q => {
         if (progress.valid(q) && !existingIds.has(q.id)) {
-          merged.push({ ...q, isOnline: true });
+          merged.push(normalizeQuestionMath({ ...q, isOnline: true }));
           existingIds.add(q.id);
           added++;
         }
@@ -1081,6 +1131,13 @@
   // 校验并清洗 AI 生成的题目（同时支持 4 选项选择题和主观证明/应用大题），拦截自相矛盾、算错重算、多余 $ 和 **/# 符号
   function sanitizeAiQuestion(q, fallbackCat, expectLong = false) {
     if (!q || typeof q !== 'object' || !q.prompt) throw new Error('AI 题目缺少题干');
+    if (audit.identify(q.prompt)) {
+      return normalizeQuestionMath({id:'ai-'+Date.now()+'-'+Math.floor(Math.random()*1e6),
+        prompt:q.prompt, difficulty:q.difficulty||'提高', isAiGenerated:true, isOnline:true});
+    }
+    const issue = audit.conflict(q);
+    if (issue) throw Error('已拦截 AI 题目：'+issue);
+    if (!Array.isArray(q.steps) || !q.steps.some(s=>String(s).trim())) throw Error('缺少推导步骤');
     const badPattern = /哎呀|算错了|计算有误|选项里没有|好像没有|换一道|不对[。，,.！!]|重新代入|重新核对/;
     const cleanStepText = s =>
       String(s || '')
@@ -1111,6 +1168,7 @@
     });
 
     if (expectLong) {
+      if (audit.malformed(baseObj)) throw Error('题目公式无法解析');
       baseObj.isLong = true;
       return baseObj;
     }
@@ -1121,6 +1179,7 @@
     // 重新随机打乱选项并确保正确答案与 answerLatex 完全一致，杜绝 AI 固定选 A 或答案对不上
     let idx = Number(q.correctIndex);
     if (!Number.isInteger(idx) || idx < 0 || idx > 3) throw new Error('正确选项编号无效');
+    if (audit.key(opts[idx]) !== audit.key(ans)) throw Error('答案与正确选项不一致');
     const correctDisplay = `$${ans}$`;
     const distractors = opts.filter((_, i) => i !== idx && cleanAnswerLatex(opts[i]) !== ans);
     if (distractors.length < 3) throw new Error('AI 生成的干扰项与正确答案重复');
@@ -1139,6 +1198,7 @@
 
     baseObj.options = pool.map(p => p.text);
     baseObj.correctIndex = pool.findIndex(p => p.ok);
+    if (audit.malformed(baseObj)) throw Error("题目公式无法解析");
     if (!progress.valid(baseObj)) throw new Error('AI 题目存在重复或空白选项');
     return baseObj;
   }
@@ -1588,6 +1648,7 @@
       chosen.push(shuffleQuestionOptions(window.MathBank.generateDynamicQuestion(cat, state.difficulty)));
     }
 
+    state.exam.finished = false;
     state.exam.questions = chosen;
     state.exam.answers = new Array(count).fill(-1);
     state.exam.index = 0;
@@ -1647,6 +1708,8 @@
   }
 
   function finishExam() {
+    if (state.exam.finished) return;
+    state.exam.finished = true;
     if (state.exam.timerId) clearInterval(state.exam.timerId);
     const ex = state.exam;
     let right = 0;
@@ -1655,14 +1718,17 @@
 
     ex.questions.forEach((q, i) => {
       const ok = ex.answers[i] === q.correctIndex;
-      markQuestionSeen(q);
-      recordTopicResult(q, ok, true);
-      if (ok) right++;
-      else addWrong(q);
+      const skipped = !(ex.answers[i] >= 0);
+      if (!skipped) {
+        markQuestionSeen(q);
+        recordTopicResult(q, ok, true);
+        if (ok) right++;
+        else addWrong(q);
+      }
 
       const div = document.createElement('div');
       div.className = 'breakdown-item';
-      div.innerHTML = `<div><strong>第 ${i + 1} 题</strong> · ${ok ? '<span style="color:var(--success)">✓ 正确</span>' : '<span style="color:var(--danger)">✗ 错误（已入错题本）</span>'}</div>
+      div.innerHTML = `<div><strong>第 ${i + 1} 题</strong> · ${skipped ? '未作答' : ok ? '<span style="color:var(--success)">✓ 正确</span>' : '<span style="color:var(--danger)">✗ 错误（已入错题本）</span>'}</div>
         <div class="bd-p"></div>
         <div>标准答案：$$${cleanAnswerLatex(q.answerLatex)}$$</div>`;
       div.querySelector('.bd-p').innerHTML = formatPromptHtml(q.prompt);
@@ -1672,9 +1738,9 @@
     const score = Math.round((right / ex.questions.length) * 100);
     $('examScoreNum').textContent = score;
     $('examScoreTitle').textContent = score >= 80 ? '表现优秀！继续保持' : score >= 60 ? '顺利及格，错题已归档' : '建议先回错题本巩固薄弱单元';
-    $('examScoreSub').textContent = `共 ${ex.questions.length} 题，答对 ${right} 题，答错 ${ex.questions.length - right} 题。`;
+    $('examScoreSub').textContent = `共 ${ex.questions.length} 题，答对 ${right} 题，未作答 ${ex.answers.filter(v => v < 0).length} 题。`;
 
-    state.stats.total += ex.questions.length;
+    state.stats.total += ex.answers.filter(v => v >= 0).length;
     state.stats.correct += right;
     saveState();
 
@@ -1732,7 +1798,10 @@
           <button class="btn btn-primary-soft btn-redo">去重刷此题</button>
           <button class="btn btn-ghost btn-del">移除</button>
         </div>`;
-      card.querySelector('.rev-answer').textContent = '$' + cleanAnswerLatex(q.answerLatex) + '$';
+      const ref=audit.ungraded(q);
+      const issue=ref && audit.conflict(q);
+      if(ref) card.querySelector('summary').textContent='查看未核验参考与笔记';
+      card.querySelector('.rev-answer').textContent=issue ? '解析有矛盾，已暂停展示。' : '$'+cleanAnswerLatex(q.answerLatex)+'$';
       card.querySelector('.rev-note').textContent = state.notes[q.id] || '';
       card.querySelector('.rev-prompt').innerHTML = formatPromptHtml(q.prompt);
       card.querySelector('.btn-redo').addEventListener('click', () => {
@@ -1978,6 +2047,7 @@
         state.liveAiStream = e.target.checked;
         saveState();
         if (state.liveAiStream) maybePrefetchLiveAiQuestions(false);
+        updateLiveStreamBadge();
       });
     }
     if ($('liveStreamStatus')) {
@@ -2022,16 +2092,19 @@
     $('btnRevealAnswer').addEventListener('click', () => {
       if (state.answered) return;
       state.answered = true;
+      if (audit.ungraded(state.currentQ)) return showReference();
       showSolution('neutral', '请对照标准答案与分步解析，点击下方自评：');
       $('selfJudge').classList.remove('hidden');
     });
 
     $('btnMarkRight').addEventListener('click', () => {
+      if (audit.ungraded(state.currentQ) || $('selfJudge').classList.contains('hidden')) return;
       state.stats.total += 1;
       state.stats.correct += 1;
       state.stats.streakAt = Date.now();
       state.stats.streak += 1;
       markQuestionSeen(state.currentQ);
+      gradedAttempts.set(state.currentQ, true);
       recordTopicResult(state.currentQ, true);
       saveState();
       $('selfJudge').classList.add('hidden');
@@ -2040,10 +2113,12 @@
     });
 
     $('btnMarkWrong').addEventListener('click', () => {
+      if (audit.ungraded(state.currentQ) || $('selfJudge').classList.contains('hidden')) return;
       state.stats.total += 1;
       state.stats.streakAt = Date.now();
       state.stats.streak = 0;
       markQuestionSeen(state.currentQ);
+      gradedAttempts.set(state.currentQ, false);
       recordTopicResult(state.currentQ, false);
       addWrong(state.currentQ);
       saveState();
@@ -2247,8 +2322,8 @@
           const d = JSON.parse(Study.decode(reader.result));
           globalThis.Study?.importLog(d.studyLog);
           if (d.stats) state.stats = d.stats;
-          if (Array.isArray(d.wrongBank)) state.wrongBank = d.wrongBank;
-          if (Array.isArray(d.favBank)) state.favBank = d.favBank;
+          if (Array.isArray(d.wrongBank)) state.wrongBank = d.wrongBank.map(normalizeQuestionMath);
+          if (Array.isArray(d.favBank)) state.favBank = d.favBank.map(normalizeQuestionMath);
           if (d.notes) {
             state.notes = d.notes;
             state.noteTimes = d.noteTimes || {};
@@ -2256,7 +2331,7 @@
           if (d.reviews) state.reviews = d.reviews;
           if (Array.isArray(d.seenIds)) state.seenIds = d.seenIds;
           if (d.weakMap) state.weakMap = d.weakMap;
-          if (d.onlineBank) state.onlineBank = d.onlineBank;
+          if (Array.isArray(d.onlineBank?.questions)) state.onlineBank = {...d.onlineBank,questions:d.onlineBank.questions.map(normalizeQuestionMath)};
           saveState(); saveOnlineBank();
           alert('数据导入成功！');
         } catch (_) { alert('JSON 文件格式不正确'); }
@@ -2276,6 +2351,7 @@
       if (['1', '2', '3', '4'].includes(e.key) && state.mode === 'choice' && !state.answered) {
         submitChoice(Number(e.key) - 1);
       } else if (e.key.toLowerCase() === 'h') {
+        globalThis.Study?.hint();
         $('hintBox').classList.toggle('hidden');
         renderMath($('hintBox'));
       } else if (e.key === 'ArrowLeft') {
@@ -2369,4 +2445,20 @@
     }
     setTimeout(() => renderMath(document.body), 400);
   });
+})();
+
+// 交卷或换题时布局会立即移动，避免第二下误点新出现的控件。保留键盘操作和双指缩放。
+(() => {
+  let last = null;
+  document.addEventListener('click', e => {
+    if (!e.detail) return;
+    if (last && e.timeStamp - last.time < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    const button = e.target.closest('button');
+    last = button && /^(btnSubmitExam|btnQuitExam|btnSubmitQuiz|btnQuizNext|btnNextQ|btnNextWord|btnNext|btnStartQuiz|btnStartExam|btnRevealSelf|btnRevealAnswer)$/.test(button.id)
+      ? { time: e.timeStamp, x: e.clientX, y: e.clientY } : null;
+  }, true);
 })();

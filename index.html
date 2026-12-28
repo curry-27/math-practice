@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#2563eb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="app_icon.png" />
   <link rel="apple-touch-icon" href="app_icon.png" />
   <title>同济高数上 · 智能刷题学习台</title>
-  <!-- 优先国内直连 KaTeX CDN，失败自动回退 jsDelivr -->
+  <!-- 公式引擎及字体随应用离线缓存 -->
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="study.css">
@@ -96,9 +96,9 @@
             <input type="checkbox" id="chkDynamic" checked />
             <span>随机新参数</span>
           </label>
-          <label class="switch-label switch-live-ai" title="开启后：做当前题时后台自动调用 AI 实时接入全新未见过的题目，点下一题零等待秒出新题！">
-            <input type="checkbox" id="chkLiveAi" checked />
-            <span>⚡ 实时接入新题</span>
+          <label class="switch-label switch-live-ai" title="开启后后台生成练习。未经核验的 AI 题只供参考，不进入模考。">
+            <input type="checkbox" id="chkLiveAi" />
+            <span>AI 加练（不计分）</span>
           </label>
           <span class="live-stream-badge" id="liveStreamStatus" title="点击可立即触发一次后台补新题">未刷优先 · 选项乱序</span>
         </div>
@@ -211,7 +211,7 @@
     <section class="view-panel" id="view-exam">
       <div class="card exam-card" id="examSetupCard">
         <h2 class="section-title">同济高数上 · 限时自测模考</h2>
-        <p class="section-desc">从当前题库（含联网更新题与动态随机题）中抽题组卷，交卷立刻评分并按章节统计薄弱点，错题自动进入错题本。</p>
+        <p class="section-desc">从当前题库（排除未核验的 AI 题）中抽题组卷，交卷立刻评分并按章节统计薄弱点，错题自动进入错题本。</p>
         <div class="exam-options-row">
           <label>抽题范围：
             <select id="examCategory" class="select-input">
