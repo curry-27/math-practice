@@ -38,7 +38,10 @@ test('离线清单完整，入口、题库与脚本均为有效 UTF-8',()=>{
     assert(!t.includes('\ufffd'),path);
    }
  }
- assert(assets.includes('./study.js'));assert(assets.some(f=>f.endsWith('.woff2')));
+ assert(assets.includes('./study.js'));assert(assets.includes('./index.html'));
+ const html=fs.readFileSync('index.html','utf8');
+ for(const f of ['katex.min.js','auto-render.min.js'])assert(html.includes(fs.readFileSync('vendor/katex/'+f,'utf8').trim()));
+ for(const f of fs.readdirSync('vendor/katex/fonts'))assert(html.includes(fs.readFileSync('vendor/katex/fonts/'+f).toString('base64')),f);
 });
 
 test('刷新保留选项和截止时间，后台超时后只能交卷一次',()=>{

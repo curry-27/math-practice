@@ -68,3 +68,15 @@ test('离线 KaTeX 能解析全部内置题目中的美元符号公式',()=>{
     }
   }
 });
+
+test('手机截图原题：余弦凑微分选项与标答一致，题干和四个选项均可排版',()=>{
+  const q=bank.STATIC_QUESTIONS.find(q=>q.id==='ext-ind-trig-4');
+  assert.equal(q.prompt, '求不定积分：$$\\int \\cos 5x \\, dx$$');
+  assert.equal(q.answerLatex,'\\frac{1}{5}\\sin 5x + C');
+  assert.equal(q.options[q.correctIndex], '$'+q.answerLatex+'$');
+  const katex=require('./vendor/katex/katex.min.js');
+  for(const text of [q.prompt,...q.options]){
+    const m=text.match(/\$+([^$]+)\$+/);
+    assert.match(katex.renderToString(m[1],{throwOnError:true}),/class="katex"/);
+  }
+});

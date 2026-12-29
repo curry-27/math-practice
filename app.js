@@ -739,9 +739,10 @@
   }
 
   // ==================== 公式渲染 ====================
+  const typeset = window.renderMathInElement;
   function renderMath(target) {
-    if (typeof window.renderMathInElement === 'function') {
-      window.renderMathInElement(target, {
+    try {
+      typeset(target, {
         delimiters: [
           { left: '$$', right: '$$', display: true },
           { left: '\\[', right: '\\]', display: true },
@@ -755,6 +756,8 @@
         el.textContent='此公式无法解析，请换题';
         el.classList.add('formula-warning');
       }
+    } catch (error) {
+      showMathFailure(error);
     }
   }
 
@@ -2363,8 +2366,32 @@
     window.addEventListener('offline', updateNetBadge);
   }
 
+  // 公式引擎不可用时，不让未排版的题目参与作答或计分。
+  function showMathFailure(error) {
+    console.error('公式排版失败', error);
+    if ($('mathFailure')) return;
+    const panel = document.createElement('main');
+    panel.id = 'mathFailure';
+    panel.className = 'card';
+    panel.setAttribute('role', 'alert');
+    panel.textContent = '公式排版暂时不可用。请联网重新加载，保留本机学习记录。';
+    const retry = document.createElement('button');
+    retry.className = 'btn btn-primary';
+    retry.textContent = '重新加载';
+    retry.onclick = async () => {
+      try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch {}
+      location.reload();
+    };
+    panel.append(retry);
+    const style = document.createElement('style');
+    style.textContent = 'body > :not(#mathFailure) { display:none!important } #mathFailure { margin:20px; padding:20px } #mathFailure button { display:block; margin-top:16px }';
+    document.head.append(style);
+    document.body.append(panel);
+  }
+
   // ==================== 初始化 ====================
   window.addEventListener('DOMContentLoaded', () => {
+    if (typeof typeset !== 'function' || !window.katex?.renderToString) return showMathFailure('KaTeX');
     loadAll();
     updateNetBadge();
     updateCounters();
